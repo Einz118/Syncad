@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}Syncad | Visual CAD Diff for Hardware Teams{% endblock %}
+{% block meta_description %}Syncad is a modern dark-theme CAD comparison website for hardware teams. Upload STL, STEP, OBJ, or IGES files, compare revisions, inspect geometry changes, and export review evidence.{% endblock %}
+{% block og_title %}Syncad | Modern Visual CAD Diff Tool{% endblock %}
+{% block og_description %}A clean dark CAD review workflow for comparing mechanical revisions and sharing visual diff evidence.{% endblock %}
+{% block twitter_title %}Syncad | Visual CAD Diff Tool{% endblock %}
+{% block twitter_description %}Compare CAD revisions in a modern browser-based dark workspace.{% endblock %}
+
+{% block content %}
+<section class="hero-section" id="home">
+  <div class="hero-content">
+    <div class="eyebrow">Modern CAD diff software</div>
+    <h1>Syncad</h1>
+    <p class="hero-copy">
+      A clean dark workspace for comparing CAD revisions, reviewing geometry changes, and exporting evidence that hardware teams can trust.
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="/demo">Open Demo</a>
+      <a class="btn btn-outline" href="https://github.com/YOUR_USERNAME/mechdiff" target="_blank" rel="noreferrer">View Repository</a>
+    </div>
+    <div class="hero-proof" aria-label="Syncad capabilities">
+      <span>STL</span>
+      <span>STEP</span>
+      <span>OBJ</span>
+      <span>IGES</span>
+      <span>No database required</span>
+    </div>
+  </div>
+
+  <div class="hero-product" aria-label="Syncad CAD diff preview">
+    <div class="product-window">
+      <div class="window-bar">
+        <span></span><span></span><span></span>
+        <strong>diff-session/servo-arm-v2</strong>
+      </div>
+      <div class="product-grid">
+        <div class="preview-panel before-preview" role="img" aria-label="CAD revision before comparison">
+          <span class="preview-axis"></span>
+          <span class="preview-part part-a"></span>
+          <span class="preview-part part-b"></span>
+          <strong>Before</strong>
+        </div>
+        <div class="preview-panel diff-preview" role="img" aria-label="CAD diff preview with added and removed material">
+          <span class="preview-axis"></span>
+          <span class="preview-part part-a"></span>
+          <span class="preview-part part-b added-shape"></span>
+          <span class="preview-part part-c removed-shape"></span>
+          <strong>Visual diff</strong>
+        </div>
+      </div>
+      <div class="diff-legend">
+        <span><i class="legend-dot added"></i>Added material</span>
+        <span><i class="legend-dot removed"></i>Removed material</span>
+        <span><i class="legend-dot neutral"></i>Unchanged mesh</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="metric-strip" aria-label="Workflow highlights">
+  <div>
+    <strong>100k</strong>
+    <span>face decimation target</span>
+  </div>
+  <div>
+    <strong>3</strong>
+    <span>PLY overlays exported</span>
+  </div>
+  <div>
+    <strong>4</strong>
+    <span>CAD formats accepted</span>
+  </div>
+  <div>
+    <strong>0</strong>
+    <span>external database services</span>
+  </div>
+</section>
+
+<section class="section" id="workflow">
+  <div class="section-heading">
+    <span>CAD comparison workflow</span>
+    <h2>Move from revision files to visual review evidence.</h2>
+    <p>Syncad is organized around the searches hardware teams actually make: CAD diff, STL comparison, revision review, and geometry change detection.</p>
+  </div>
+  <div class="workflow-grid">
+    <article class="workflow-card">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 7 8h3v7h4V8h3l-5-5ZM5 18h14v3H5v-3Z" /></svg>
+      <h3>Upload revisions</h3>
+      <p>Drop STL, STEP, OBJ, or IGES files and tag each iteration with useful review context.</p>
+    </article>
+    <article class="workflow-card">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v2H7V7Zm0 4h10v2H7v-2Zm0 4h6v2H7v-2ZM4 4h16v16H4V4Z" /></svg>
+      <h3>Select a pair</h3>
+      <p>Use revision thumbnails and metadata to choose exactly two files for geometric comparison.</p>
+    </article>
+    <article class="workflow-card">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h6v6H5V5Zm8 0h6v6h-6V5ZM5 13h6v6H5v-6Zm8 0h6v6h-6v-6Z" /></svg>
+      <h3>Inspect the diff</h3>
+      <p>Review added, removed, and unchanged geometry in the browser with orbit controls and a reveal slider.</p>
+    </article>
+  </div>
+</section>
+
+<section class="section section-muted" id="capabilities">
+  <div class="section-heading">
+    <span>Features for hardware teams</span>
+    <h2>Purpose-built for mechanical iteration review.</h2>
+  </div>
+  <div class="capability-list">
+    <article>
+      <h3>Boolean diff with fallback</h3>
+      <p>Runs the best available CAD comparison method and falls back to point-to-surface classification when needed.</p>
+    </article>
+    <article>
+      <h3>Local project storage</h3>
+      <p>Keeps uploads, normalized STL files, thumbnails, and generated diff assets in local project folders.</p>
+    </article>
+    <article>
+      <h3>Review-ready exports</h3>
+      <p>Exports screenshots and generated overlays so design changes can be discussed without screen sharing the CAD tool.</p>
+    </article>
+  </div>
+</section>
+
+<section class="section seo-section" id="faq">
+  <div class="section-heading">
+    <span>Questions</span>
+    <h2>CAD diff questions Syncad answers.</h2>
+  </div>
+  <div class="faq-grid">
+    <article>
+      <h3>What is a visual CAD diff?</h3>
+      <p>A visual CAD diff compares two CAD revisions and highlights added, removed, and unchanged geometry so teams can review mechanical changes faster.</p>
+    </article>
+    <article>
+      <h3>Which CAD formats does Syncad support?</h3>
+      <p>Syncad accepts STL, STEP, OBJ, and IGES uploads, then normalizes revisions for browser-based comparison and export.</p>
+    </article>
+    <article>
+      <h3>Why use Syncad for hardware review?</h3>
+      <p>Syncad gives robotics, FSAE, and engineering teams a focused review workspace without forcing every reviewer to open a full CAD package.</p>
+    </article>
+  </div>
+</section>
+
+<section class="cta-section">
+  <div>
+    <span>Ready workspace</span>
+    <h2>Open the Syncad demo and compare two revisions.</h2>
+  </div>
+  <a class="btn btn-primary" href="/demo">Open Demo</a>
+</section>
+{% endblock %}
