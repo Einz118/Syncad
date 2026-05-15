@@ -1,6 +1,6 @@
 # Syncad
 
-Syncad is a production-ready MVP for hardware teams that need a visual CAD diff workflow without an external database. It stores uploaded revisions locally, tracks metadata in `data/revisions.json`, computes CAD differences on demand, and serves a dark themed browser viewer powered by three.js.
+Syncad is a preview-stage hardware review product for comparing CAD changes and exploring mechatronic pull-request workflows. The Flask service stores demo data locally, computes CAD differences on demand, and powers both a legacy CAD lab and a newer Next.js preview frontend.
 
 ## Features
 
@@ -70,7 +70,18 @@ http://127.0.0.1:5000
 PORT=5000 gunicorn app:app --bind 0.0.0.0:$PORT
 ```
 
-## Deploy
+## Public Preview Deploy
+
+The current shareable preview is intentionally demo-only:
+
+- seeded sample repository and revisions
+- public read access
+- mutation endpoints disabled with `PREVIEW_MODE=true`
+- no durability promise for local uploads or review history
+
+Use the Next.js frontend as the primary shared experience and keep the Flask CAD lab as a secondary fallback.
+
+### Backend
 
 Use the included `render.yaml` or `Procfile`:
 
@@ -78,16 +89,41 @@ Use the included `render.yaml` or `Procfile`:
 web: gunicorn app:app --bind 0.0.0.0:$PORT
 ```
 
-Deploy to any Python platform that supports local disk writes and a `PORT` environment variable. For ephemeral platforms, uploaded revisions and generated diffs will reset when the instance filesystem resets.
+Deploy the Flask backend to any Python platform that supports local disk writes and a `PORT` environment variable. For ephemeral platforms, generated files reset when the instance filesystem resets.
 
-### Render
+Recommended environment variables:
+
+```text
+PREVIEW_MODE=true
+MAX_UPLOAD_MB=25
+FRONTEND_ORIGIN=https://your-frontend-domain.example
+```
+
+### Frontend
+
+Deploy `frontend/` to Vercel.
+
+Set:
+
+```text
+NEXT_PUBLIC_API_BASE_URL=https://your-backend-domain.example
+```
+
+Recommended shared routes:
+
+- frontend home: `/`
+- MPR preview: `/mpr/<repo-id>/<pr-id>`
+- legacy CAD lab: backend `/demo`
+
+### Render baseline
 
 1. Push this repo to GitHub.
 2. Create a Render Web Service from the repo.
 3. Use the detected `render.yaml`, or set:
    - Build command: `pip install -r requirements.txt`
    - Start command: `gunicorn app:app --bind 0.0.0.0:$PORT`
-4. Share the Render URL with reviewers. Open `/demo` to try the CAD comparison workspace.
+4. Set the environment variables above.
+5. Use the backend URL as `NEXT_PUBLIC_API_BASE_URL` in Vercel.
 
 ## API
 
@@ -114,6 +150,10 @@ JSON body:
   "id2": "revision-id-b"
 }
 ```
+
+### GET `/api/health`
+
+Returns readiness information for preview deployment checks.
 
 Returns:
 

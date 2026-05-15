@@ -41,8 +41,10 @@ LEGACY_THUMB_DIR = STATIC_DIR / "thumbs"
 LEGACY_DIFF_DIR = STATIC_DIR / "diff"
 
 app = Flask(__name__, static_folder=str(STATIC_DIR), template_folder=str(BASE_DIR / "templates"))
+app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("MAX_UPLOAD_MB", "50")) * 1024 * 1024
 executor = ThreadPoolExecutor(max_workers=2)
 diff_cache: dict[str, dict[str, Any]] = {}
+PREVIEW_MODE = os.getenv("PREVIEW_MODE", "false").lower() == "true"
 DEMO_REVISIONS = (
     {
         "id": "demo-orbital-frame-v1",
@@ -67,6 +69,20 @@ def json_error(message: str, status: int = 400):
     response = jsonify({"error": message})
     response.status_code = status
     return response
+
+
+@app.after_request
+def allow_frontend_bridge(response):
+    response.headers["Access-Control-Allow-Origin"] = os.getenv("FRONTEND_ORIGIN", "http://127.0.0.1:3000")
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-User-Id"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    return response
+
+
+def preview_locked():
+    if PREVIEW_MODE:
+        return json_error("This preview is read-only.", 403)
+    return None
 
 
 def copy_tree_contents(source: Path, target: Path) -> None:
@@ -182,9 +198,20 @@ def pull_request_by_id(repo: dict[str, Any], pr_id: str) -> dict[str, Any] | Non
     return next((pull_request for pull_request in repo["pull_requests"] if pull_request["id"] == pr_id), None)
 
 
+def commit_at_or_before(repo: dict[str, Any], branch_name: str, timestamp: str) -> dict[str, Any] | None:
+    candidates = [
+        commit
+        for commit in repo["commits"]
+        if commit["branch"] == branch_name and commit["created_at"] <= timestamp
+    ]
+    return max(candidates, key=lambda commit: commit["created_at"], default=None)
+
+
 def acting_user(workspace: dict[str, Any]) -> dict[str, Any]:
-    requested_id = request.headers.get("X-User-Id", "u-owner")
-    return next((user for user in workspace["users"] if user["id"] == requested_id), workspace["users"][0])
+    requested_id = request.headers.get("X-User-Id")
+    if not requested_id:
+        return {"id": "anonymous", "name": "Preview visitor", "role": "viewer"}
+    return next((user for user in workspace["users"] if user["id"] == requested_id), {"id": "anonymous", "name": "Preview visitor", "role": "viewer"})
 
 
 def require_role(workspace: dict[str, Any], allowed_roles: set[str]):
@@ -343,6 +370,8 @@ def seed_demo_workspace() -> None:
                         "title": "Review shielded frame clearance",
                         "source_branch": "shield-upgrade",
                         "target_branch": "main",
+                        "source_commit_id": "c-feature-002",
+                        "target_commit_id": "c-main-001",
                         "author_id": "u-member",
                         "status": "open",
                         "review_state": "changes_requested",
@@ -414,6 +443,11 @@ def favicon():
     return "", 204
 
 
+@app.get("/api/health")
+def health():
+    return jsonify({"ok": True, "preview_mode": PREVIEW_MODE})
+
+
 @app.errorhandler(404)
 def not_found(_error):
     return json_error("Not found.", 404)
@@ -421,11 +455,20 @@ def not_found(_error):
 
 @app.errorhandler(500)
 def internal_error(error):
-    return json_error(str(error), 500)
+    app.logger.exception("Unhandled error: %s", error)
+    return json_error("Internal server error.", 500)
+
+
+@app.errorhandler(413)
+def too_large(_error):
+    return json_error("Upload exceeds the configured size limit.", 413)
 
 
 @app.post("/api/upload")
 def upload():
+    locked = preview_locked()
+    if locked:
+        return locked
     upload_file = request.files.get("file")
     tag = request.form.get("tag", "").strip()
     if upload_file is None or not upload_file.filename:
@@ -444,7 +487,8 @@ def upload():
         converted = convert_to_stl(source_path, Path(original_name).suffix, stl_path)
         generate_thumbnail(converted["stl_path"], thumb_path)
     except Exception as exc:
-        return json_error(f"Failed to process CAD file: {exc}", 422)
+        app.logger.warning("CAD processing failed: %s", exc)
+        return json_error("Failed to process CAD file.", 422)
 
     revision = {
         "id": revision_id,
@@ -484,6 +528,7 @@ def repositories():
                 "visibility": repo["visibility"],
                 "open_pull_requests": sum(pr["status"] == "open" for pr in repo["pull_requests"]),
                 "latest_commit": repo["commits"][-1] if repo["commits"] else None,
+                "latest_pull_request": repo["pull_requests"][-1] if repo["pull_requests"] else None,
             }
         )
     return jsonify(payload)
@@ -491,6 +536,9 @@ def repositories():
 
 @app.post("/api/repositories")
 def create_repository():
+    locked = preview_locked()
+    if locked:
+        return locked
     payload = request.get_json(silent=True) or {}
     name = str(payload.get("name", "")).strip()
     owner = str(payload.get("owner", "workspace")).strip() or "workspace"
@@ -545,6 +593,9 @@ def repository_tree(repo_id: str):
 
 @app.post("/api/repositories/<repo_id>/branches")
 def create_branch(repo_id: str):
+    locked = preview_locked()
+    if locked:
+        return locked
     payload = request.get_json(silent=True) or {}
     name = str(payload.get("name", "")).strip()
     source = str(payload.get("source", "main")).strip() or "main"
@@ -569,6 +620,9 @@ def create_branch(repo_id: str):
 
 @app.post("/api/repositories/<repo_id>/commits")
 def create_commit(repo_id: str):
+    locked = preview_locked()
+    if locked:
+        return locked
     workspace = load_workspace()
     _user, error = require_role(workspace, {"owner", "member"})
     if error:
@@ -646,6 +700,9 @@ def create_commit(repo_id: str):
 
 @app.post("/api/repositories/<repo_id>/pull-requests")
 def create_pull_request(repo_id: str):
+    locked = preview_locked()
+    if locked:
+        return locked
     payload = request.get_json(silent=True) or {}
     workspace = load_workspace()
     _user, error = require_role(workspace, {"owner", "member"})
@@ -664,6 +721,8 @@ def create_pull_request(repo_id: str):
         "title": str(payload.get("title", "")).strip() or f"Merge {source} into {target}",
         "source_branch": source,
         "target_branch": target,
+        "source_commit_id": branch_by_name(repo, source)["head_commit_id"],
+        "target_commit_id": branch_by_name(repo, target)["head_commit_id"],
         "author_id": payload.get("author_id", "u-member"),
         "status": "open",
         "review_state": "pending",
@@ -686,8 +745,18 @@ def pull_request_detail(repo_id: str, pr_id: str):
         return json_error("Pull request not found.", 404)
     source_branch = branch_by_name(repo, pull_request["source_branch"])
     target_branch = branch_by_name(repo, pull_request["target_branch"])
-    source_commit = commit_by_id(repo, source_branch["head_commit_id"]) if source_branch else None
-    target_commit = commit_by_id(repo, target_branch["head_commit_id"]) if target_branch else None
+    source_commit_id = pull_request.get("source_commit_id")
+    target_commit_id = pull_request.get("target_commit_id")
+    source_commit = commit_by_id(repo, source_commit_id) if source_commit_id else commit_at_or_before(
+        repo, pull_request["source_branch"], pull_request["created_at"]
+    )
+    target_commit = commit_by_id(repo, target_commit_id) if target_commit_id else commit_at_or_before(
+        repo, pull_request["target_branch"], pull_request["created_at"]
+    )
+    if source_commit is None and source_branch:
+        source_commit = commit_by_id(repo, source_branch["head_commit_id"])
+    if target_commit is None and target_branch:
+        target_commit = commit_by_id(repo, target_branch["head_commit_id"])
     return jsonify(
         {
             "pull_request": pull_request,
@@ -700,6 +769,9 @@ def pull_request_detail(repo_id: str, pr_id: str):
 
 @app.post("/api/repositories/<repo_id>/pull-requests/<pr_id>/review")
 def review_pull_request(repo_id: str, pr_id: str):
+    locked = preview_locked()
+    if locked:
+        return locked
     payload = request.get_json(silent=True) or {}
     state = payload.get("state")
     if state not in {"approved", "changes_requested"}:
@@ -719,6 +791,9 @@ def review_pull_request(repo_id: str, pr_id: str):
 
 @app.post("/api/repositories/<repo_id>/pull-requests/<pr_id>/comments")
 def comment_on_pull_request(repo_id: str, pr_id: str):
+    locked = preview_locked()
+    if locked:
+        return locked
     payload = request.get_json(silent=True) or {}
     body = str(payload.get("body", "")).strip()
     if not body:
@@ -741,6 +816,9 @@ def comment_on_pull_request(repo_id: str, pr_id: str):
 
 @app.post("/api/repositories/<repo_id>/pull-requests/<pr_id>/merge")
 def merge_pull_request(repo_id: str, pr_id: str):
+    locked = preview_locked()
+    if locked:
+        return locked
     workspace = load_workspace()
     _user, error = require_role(workspace, {"owner"})
     if error:
@@ -773,7 +851,8 @@ def compare():
         future = executor.submit(compute_diff, id1, id2)
         return jsonify(future.result())
     except Exception as exc:
-        return json_error(f"Compare failed: {exc}", 422)
+        app.logger.warning("Compare failed: %s", exc)
+        return json_error("Compare failed.", 422)
 
 
 @app.get("/api/download")

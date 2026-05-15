@@ -224,8 +224,7 @@ def fallback_diff(old_mesh: trimesh.Trimesh, new_mesh: trimesh.Trimesh) -> tuple
 
 
 def diff_cache_key(id1: str, id2: str) -> str:
-    left, right = sorted([id1, id2])
-    return hashlib.sha256(f"{left}:{right}".encode("utf-8")).hexdigest()[:24]
+    return hashlib.sha256(f"{id1}:{id2}".encode("utf-8")).hexdigest()[:24]
 
 
 def align_and_diff(stl_path1: Path, stl_path2: Path, output_dir: Path, output_prefix: str) -> dict[str, Any]:
