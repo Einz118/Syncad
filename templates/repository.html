@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Repository | Syncad{% endblock %}
+
+{% block content %}
+<section class="repo-shell" data-slug="{{ slug }}">
+  <header class="repo-header">
+    <div>
+      <span id="repoOwner" class="eyebrow"></span>
+      <h1 id="repoName">Repository</h1>
+      <p id="repoDescription"></p>
+    </div>
+    <div class="repo-actions">
+      <a class="btn btn-outline" href="/demo">Open CAD lab</a>
+      <button id="openBranchModal" class="btn btn-outline" type="button">New branch</button>
+      <button id="openPrModal" class="btn btn-outline" type="button">Open PR</button>
+      <button id="openCommitModal" class="btn btn-primary" type="button">New commit</button>
+    </div>
+  </header>
+
+  <nav class="repo-tabs" aria-label="Repository sections">
+    <button class="repo-tab active" data-tab="overview" type="button">Overview</button>
+    <button class="repo-tab" data-tab="files" type="button">Files</button>
+    <button class="repo-tab" data-tab="commits" type="button">Commits</button>
+    <button class="repo-tab" data-tab="pulls" type="button">Pull requests</button>
+  </nav>
+
+  <div class="repo-layout">
+    <main class="repo-main">
+      <section id="overviewPanel" class="repo-panel"></section>
+      <section id="filesPanel" class="repo-panel hidden"></section>
+      <section id="commitsPanel" class="repo-panel hidden"></section>
+      <section id="pullsPanel" class="repo-panel hidden"></section>
+    </main>
+    <aside class="repo-rail">
+      <section class="rail-card">
+        <h2>Review status</h2>
+        <div id="reviewSummary"></div>
+      </section>
+      <section class="rail-card">
+        <h2>Team</h2>
+        <div id="teamList"></div>
+      </section>
+    </aside>
+  </div>
+</section>
+
+<div id="commitModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="commitTitle">
+  <form id="commitForm" class="upload-modal">
+    <div class="modal-header">
+      <div>
+        <span class="eyebrow">Mechatronic commit</span>
+        <h2 id="commitTitle">Create commit</h2>
+      </div>
+      <button id="closeCommitModal" class="icon-button" type="button" aria-label="Close commit modal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.4 5 12.6 12.6-1.4 1.4L5 6.4 6.4 5Zm12.6 1.4L6.4 19 5 17.6 17.6 5 19 6.4Z" /></svg>
+      </button>
+    </div>
+    <label class="field">
+      <span>Branch</span>
+      <select id="commitBranch"></select>
+    </label>
+    <label class="field">
+      <span>Message</span>
+      <input id="commitMessage" type="text" placeholder="Update shield bracket and power board" required />
+    </label>
+    <label class="drop-zone">
+      <input id="commitFiles" type="file" multiple />
+      <strong>Drop mechatronic files here</strong>
+      <span>CAD, PCB, firmware, docs, or any supporting artifact</span>
+    </label>
+    <div id="commitMessageArea" class="form-message" role="alert"></div>
+    <button class="btn btn-primary full-width" type="submit">Create commit</button>
+  </form>
+</div>
+
+<div id="branchModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="branchTitle">
+  <form id="branchForm" class="upload-modal">
+    <div class="modal-header">
+      <div>
+        <span class="eyebrow">Branch</span>
+        <h2 id="branchTitle">Create branch</h2>
+      </div>
+      <button id="closeBranchModal" class="icon-button" type="button" aria-label="Close branch modal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.4 5 12.6 12.6-1.4 1.4L5 6.4 6.4 5Zm12.6 1.4L6.4 19 5 17.6 17.6 5 19 6.4Z" /></svg>
+      </button>
+    </div>
+    <label class="field">
+      <span>Name</span>
+      <input id="branchName" type="text" placeholder="sensor-tab-relocation" />
+    </label>
+    <label class="field">
+      <span>Start from</span>
+      <select id="branchSource"></select>
+    </label>
+    <div id="branchMessageArea" class="form-message" role="alert"></div>
+    <button class="btn btn-primary full-width" type="submit">Create branch</button>
+  </form>
+</div>
+
+<div id="prModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="prTitle">
+  <form id="prForm" class="upload-modal">
+    <div class="modal-header">
+      <div>
+        <span class="eyebrow">Pull request</span>
+        <h2 id="prTitle">Open review</h2>
+      </div>
+      <button id="closePrModal" class="icon-button" type="button" aria-label="Close pull request modal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.4 5 12.6 12.6-1.4 1.4L5 6.4 6.4 5Zm12.6 1.4L6.4 19 5 17.6 17.6 5 19 6.4Z" /></svg>
+      </button>
+    </div>
+    <label class="field">
+      <span>Source branch</span>
+      <select id="prSourceBranch"></select>
+    </label>
+    <label class="field">
+      <span>Target branch</span>
+      <select id="prTargetBranch"></select>
+    </label>
+    <label class="field">
+      <span>Title</span>
+      <input id="prTitleInput" type="text" placeholder="Review shielded frame clearance" />
+    </label>
+    <div id="prMessageArea" class="form-message" role="alert"></div>
+    <button class="btn btn-primary full-width" type="submit">Open pull request</button>
+  </form>
+</div>
+
+<script type="module" src="{{ url_for('static', filename='js/repository.js') }}"></script>
+{% endblock %}

@@ -19,6 +19,7 @@ static/diff/
 static/thumbs/
 static/assets/diff/
 static/assets/thumbs/
+static/assets/favicon.ico
 __pycache__/
 *.pyc
 .env

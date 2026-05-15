@@ -74,6 +74,34 @@ def convert_to_stl(file_path: Path, original_ext: str, stl_path: Path) -> dict[s
     }
 
 
+def create_demo_meshes() -> tuple[trimesh.Trimesh, trimesh.Trimesh]:
+    def translated(mesh: trimesh.Trimesh, offset: tuple[float, float, float]) -> trimesh.Trimesh:
+        copy = mesh.copy()
+        copy.apply_translation(offset)
+        return copy
+
+    core = trimesh.creation.box(extents=(3.2, 1.6, 0.42))
+    rear_block = translated(trimesh.creation.box(extents=(1.15, 1.95, 0.56)), (-1.0, 0, 0.32))
+    arm_left = translated(trimesh.creation.box(extents=(0.55, 2.45, 0.34)), (0.72, -0.82, 0.16))
+    arm_right = translated(trimesh.creation.box(extents=(0.55, 2.45, 0.34)), (0.72, 0.82, 0.16))
+    turret = translated(trimesh.creation.cylinder(radius=0.58, height=0.74, sections=48), (0.92, 0, 0.58))
+    nose = translated(trimesh.creation.cylinder(radius=0.34, height=1.22, sections=48), (1.72, 0, 0.22))
+    nose.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, (0, 1, 0)))
+    fin_left = translated(trimesh.creation.box(extents=(0.95, 0.24, 0.66)), (-0.38, -1.12, 0.25))
+    fin_right = translated(trimesh.creation.box(extents=(0.95, 0.24, 0.66)), (-0.38, 1.12, 0.25))
+
+    baseline = trimesh.util.concatenate([core, rear_block, arm_left, arm_right, turret, nose, fin_left, fin_right])
+
+    shield = translated(trimesh.creation.icosphere(subdivisions=2, radius=0.78), (1.02, 0, 0.72))
+    shield.apply_scale((1.28, 1.0, 0.58))
+    brace_left = translated(trimesh.creation.box(extents=(1.12, 0.32, 0.42)), (0.6, -1.12, 0.52))
+    brace_right = translated(trimesh.creation.box(extents=(1.12, 0.32, 0.42)), (0.6, 1.12, 0.52))
+    revised = trimesh.util.concatenate(
+        [core, rear_block, arm_left, arm_right, turret, nose, shield, brace_left, brace_right]
+    )
+    return baseline, revised
+
+
 def trimesh_to_pyvista(mesh: trimesh.Trimesh) -> pv.PolyData:
     faces = np.hstack([np.full((len(mesh.faces), 1), 3), mesh.faces]).astype(np.int64).ravel()
     return pv.PolyData(mesh.vertices, faces)

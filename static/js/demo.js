@@ -8,12 +8,14 @@ const state = {
   selected: [],
   meshes: [],
   opacity: 0.9,
+  autoLoadedDemo: false,
 };
 
 const loadingOverlay = document.querySelector("#loading-overlay");
 const revisionList = document.querySelector("#revisionList");
 const revisionSearch = document.querySelector("#revisionSearch");
 const selectionSummary = document.querySelector("#selectionSummary");
+const selectionHint = document.querySelector("#selectionHint");
 const compareButton = document.querySelector("#compareButton");
 const resetSelection = document.querySelector("#resetSelection");
 const viewerTitle = document.querySelector("#viewerTitle");
@@ -32,6 +34,7 @@ const uploadButton = document.querySelector("#uploadButton");
 const formMessage = document.querySelector("#formMessage");
 const toastRegion = document.querySelector("#toastRegion");
 const canvas = document.querySelector("#viewerCanvas");
+const exportScreenshotButton = document.querySelector("#exportScreenshot");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#050816");
@@ -102,6 +105,7 @@ function showToast(message, tone = "info") {
 function setBusy(active) {
   compareButton.disabled = active || state.selected.length !== 2;
   uploadButton.disabled = active;
+  exportScreenshotButton.disabled = active || !state.meshes.length;
   document.querySelectorAll(".revision-card").forEach((card) => {
     card.disabled = active;
   });
@@ -128,6 +132,7 @@ function clearMeshes() {
     mesh.material.dispose();
   });
   state.meshes = [];
+  exportScreenshotButton.disabled = true;
 }
 
 function fitCameraToMeshes(meshes) {
@@ -181,6 +186,7 @@ async function loadDiff(urls) {
   ]);
   meshes.forEach((mesh) => scene.add(mesh));
   state.meshes = meshes;
+  exportScreenshotButton.disabled = false;
   fitCameraToMeshes(meshes);
   viewerPlaceholder.classList.add("hidden");
 
@@ -215,6 +221,10 @@ function updateSelection() {
     .filter(Boolean);
 
   selectionSummary.textContent = `${selectedRevisions.length} selected`;
+  const demoSelected = selectedRevisions.length === 2 && selectedRevisions.every((revision) => revision.is_demo);
+  selectionHint.textContent = demoSelected
+    ? "Showcase pair selected. Upload your own revisions anytime."
+    : "Select exactly two revisions to compare.";
   compareButton.classList.toggle("hidden", selectedRevisions.length !== 2);
   compareButton.disabled = selectedRevisions.length !== 2;
   viewerTitle.textContent =
@@ -263,6 +273,7 @@ function renderRevisions() {
             <img src="${escapeHtml(revision.thumbnail_url)}" alt="${escapeHtml(revisionLabel(revision))}" />
             <div>
               <strong>${escapeHtml(revision.filename)}</strong>
+              ${revision.is_demo ? '<em class="sample-badge">Sample</em>' : ""}
               <span>${escapeHtml(revision.tag || "untagged")}</span>
               <span>${formatDate(revision.created_at)} - ${Number(revision.vertices || 0).toLocaleString()} vertices</span>
             </div>
@@ -300,13 +311,37 @@ async function fetchRevisions() {
   state.revisions = await response.json();
   state.revisions.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   applyFilter();
+
+  if (!state.autoLoadedDemo) {
+    const requestedPair = new URLSearchParams(window.location.search).get("compare")?.split(",").filter(Boolean);
+    if (requestedPair?.length === 2 && requestedPair.every((id) => state.revisions.some((revision) => revision.id === id))) {
+      state.selected = requestedPair;
+      state.autoLoadedDemo = true;
+      updateSelection();
+      await compareSelected(true);
+      return;
+    }
+    const samplePair = state.revisions.filter((revision) => revision.is_demo).slice(0, 2);
+    if (samplePair.length === 2) {
+      state.selected = samplePair
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+        .map((revision) => revision.id);
+      state.autoLoadedDemo = true;
+      updateSelection();
+      await compareSelected(true);
+    }
+  }
 }
 
-async function compareSelected() {
+async function compareSelected(isAutoLoad = false) {
   if (state.selected.length !== 2) return;
   showLoading(true);
   setBusy(true);
-  setViewerStatus("Running geometric comparison. This can take a few seconds for larger files.");
+  setViewerStatus(
+    isAutoLoad
+      ? "Loading the showcase comparison."
+      : "Running geometric comparison. This can take a few seconds for larger files."
+  );
   try {
     const response = await fetch("/api/compare", {
       method: "POST",
@@ -318,7 +353,7 @@ async function compareSelected() {
     await loadDiff(payload.urls);
     setViewerStatus(`Comparison loaded using ${payload.method || "available"} diff method.`);
     if (payload.warning) showToast(payload.warning, "info");
-    showToast("Comparison ready.", "success");
+    if (!isAutoLoad) showToast("Comparison ready.", "success");
   } catch (error) {
     setViewerStatus("Comparison failed. Check the selected files and try again.");
     showToast(error.message, "error");
@@ -365,6 +400,7 @@ async function uploadRevision(event) {
 }
 
 function exportScreenshot() {
+  if (!state.meshes.length) return;
   renderer.render(scene, camera);
   const link = document.createElement("a");
   link.download = `syncad-${Date.now()}.png`;
@@ -379,7 +415,7 @@ document.querySelector("#newRevisionButton").addEventListener("click", () => {
   fileInput.focus();
 });
 document.querySelector("#closeUpload").addEventListener("click", () => uploadModal.classList.add("hidden"));
-document.querySelector("#exportScreenshot").addEventListener("click", exportScreenshot);
+exportScreenshotButton.addEventListener("click", exportScreenshot);
 compareButton.addEventListener("click", compareSelected);
 resetSelection.addEventListener("click", () => {
   state.selected = [];
