@@ -1123,6 +1123,40 @@ main {
   background-size: 32px 32px;
 }
 
+.comparison-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid var(--line);
+  background: rgba(7, 11, 19, 0.72);
+}
+
+.comparison-summary div {
+  border-right: 1px solid var(--line);
+  padding: 14px 18px;
+}
+
+.comparison-summary div:last-child {
+  border-right: 0;
+}
+
+.comparison-summary span,
+.comparison-summary strong {
+  display: block;
+}
+
+.comparison-summary span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.comparison-summary strong {
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 18px;
+}
+
 #viewerCanvas {
   display: block;
   width: 100%;
@@ -1180,6 +1214,31 @@ main {
   backdrop-filter: blur(14px);
   padding: 14px;
   color: #ffffff;
+}
+
+.layer-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.layer-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.8);
+  color: var(--muted);
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.layer-toggle.active {
+  border-color: var(--line-strong);
+  color: var(--ink);
+  background: rgba(56, 189, 248, 0.10);
 }
 
 .slider-panel label {
@@ -1490,6 +1549,14 @@ main {
     right: 12px;
     bottom: 12px;
     left: 12px;
+  }
+
+  .comparison-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .comparison-summary div:nth-child(2n) {
+    border-right: 0;
   }
 
   .repo-index-shell,

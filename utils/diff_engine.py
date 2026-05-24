@@ -249,4 +249,13 @@ def align_and_diff(stl_path1: Path, stl_path2: Path, output_dir: Path, output_pr
     write_ply(added, paths["added"], "#00ff88")
     write_ply(removed, paths["removed"], "#ff4444")
 
-    return {"method": method, "warning": warning, "paths": paths}
+    metrics = {
+        "added_volume": round(float(abs(added.volume)) if nonempty_mesh(added) else 0.0, 2),
+        "removed_volume": round(float(abs(removed.volume)) if nonempty_mesh(removed) else 0.0, 2),
+        "unchanged_ratio": round(
+            min(float(len(unchanged.faces) / max(len(old_mesh.faces), 1)), 1.0) if nonempty_mesh(unchanged) else 0.0,
+            2,
+        ),
+    }
+    confidence = "high" if method == "boolean" else "approximate"
+    return {"method": method, "warning": warning, "confidence": confidence, "paths": paths, "metrics": metrics}

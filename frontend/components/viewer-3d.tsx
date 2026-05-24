@@ -15,14 +15,15 @@ function DiffMesh({
   color,
   opacity,
   wireframe = false,
+  onAddAnnotation,
 }: {
   url: string;
   color: string;
   opacity: number;
   wireframe?: boolean;
+  onAddAnnotation?: (position: [number, number, number]) => void;
 }) {
   const geometry = useLoader(PLYLoader, url);
-  const addAnnotation = useMprStore((state) => state.addAnnotation);
   const material = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
@@ -45,7 +46,7 @@ function DiffMesh({
       material={material}
       onClick={(event) => {
         event.stopPropagation();
-        addAnnotation([event.point.x, event.point.y, event.point.z]);
+        onAddAnnotation?.([event.point.x, event.point.y, event.point.z]);
       }}
     />
   );
@@ -86,35 +87,58 @@ function CameraRig({ controlsRef }: { controlsRef: React.RefObject<OrbitControls
   return null;
 }
 
-function Scene({ urls }: { urls: DiffOverlayUrls }) {
+function Scene({
+  urls,
+  cameraPosition,
+  interactive,
+  onAddAnnotation,
+}: {
+  urls: DiffOverlayUrls;
+  cameraPosition: [number, number, number];
+  interactive: boolean;
+  onAddAnnotation?: (position: [number, number, number]) => void;
+}) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const unchangedOpacity = useMprStore((state) => state.unchangedOpacity);
+  const showAdded = useMprStore((state) => state.showAdded);
+  const showRemoved = useMprStore((state) => state.showRemoved);
+  const showUnchanged = useMprStore((state) => state.showUnchanged);
   return (
     <>
       <ambientLight intensity={1.1} />
       <directionalLight position={[5, 7, 4]} intensity={1.65} />
       <gridHelper args={[10, 32, "#27272a", "#18181b"]} position={[0, -1.2, 0]} />
       <Suspense fallback={null}>
-        <DiffMesh url={urls.unchanged} color="#3f3f46" opacity={unchangedOpacity} />
-        <DiffMesh url={urls.added} color="#10b981" opacity={0.96} />
-        <DiffMesh url={urls.removed} color="#f43f5e" opacity={0.95} wireframe />
+        {showUnchanged ? <DiffMesh url={urls.unchanged} color="#3f3f46" opacity={unchangedOpacity} onAddAnnotation={onAddAnnotation} /> : null}
+        {showAdded ? <DiffMesh url={urls.added} color="#10b981" opacity={0.96} onAddAnnotation={onAddAnnotation} /> : null}
+        {showRemoved ? <DiffMesh url={urls.removed} color="#f43f5e" opacity={0.95} wireframe onAddAnnotation={onAddAnnotation} /> : null}
       </Suspense>
       <AnnotationPins />
-      <OrbitControls ref={controlsRef} makeDefault enableDamping />
+      <OrbitControls ref={controlsRef} makeDefault enableDamping enabled={interactive} />
       <CameraRig controlsRef={controlsRef} />
     </>
   );
 }
 
-export function Viewer3D({ urls }: { urls: DiffOverlayUrls }) {
+export function Viewer3D({
+  urls,
+  cameraPosition = [4, 3, 5],
+  interactive = true,
+  onAddAnnotation,
+}: {
+  urls: DiffOverlayUrls;
+  cameraPosition?: [number, number, number];
+  interactive?: boolean;
+  onAddAnnotation?: (position: [number, number, number]) => void;
+}) {
   return (
     <ViewerErrorBoundary>
       <Canvas
-        camera={{ position: [4, 3, 5], fov: 45, near: 0.01, far: 10000 }}
+        camera={{ position: cameraPosition, fov: 45, near: 0.01, far: 10000 }}
         fallback={<div className="grid h-full place-items-center">WebGL unavailable</div>}
       >
         <color attach="background" args={["#09090b"]} />
-        <Scene urls={urls} />
+        <Scene urls={urls} cameraPosition={cameraPosition} interactive={interactive} onAddAnnotation={onAddAnnotation} />
       </Canvas>
     </ViewerErrorBoundary>
   );

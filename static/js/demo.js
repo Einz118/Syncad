@@ -8,6 +8,11 @@ const state = {
   selected: [],
   meshes: [],
   opacity: 0.9,
+  layers: {
+    added: true,
+    removed: true,
+    unchanged: true,
+  },
   autoLoadedDemo: false,
 };
 
@@ -35,6 +40,14 @@ const formMessage = document.querySelector("#formMessage");
 const toastRegion = document.querySelector("#toastRegion");
 const canvas = document.querySelector("#viewerCanvas");
 const exportScreenshotButton = document.querySelector("#exportScreenshot");
+const comparisonSummary = document.querySelector("#comparisonSummary");
+const diffMethod = document.querySelector("#diffMethod");
+const diffConfidence = document.querySelector("#diffConfidence");
+const addedVolume = document.querySelector("#addedVolume");
+const removedVolume = document.querySelector("#removedVolume");
+const toggleAdded = document.querySelector("#toggleAdded");
+const toggleRemoved = document.querySelector("#toggleRemoved");
+const toggleUnchanged = document.querySelector("#toggleUnchanged");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#050816");
@@ -135,6 +148,17 @@ function clearMeshes() {
   exportScreenshotButton.disabled = true;
 }
 
+function updateLayerVisibility() {
+  state.meshes.forEach((mesh, index) => {
+    if (index === 0) mesh.visible = state.layers.unchanged;
+    if (index === 1) mesh.visible = state.layers.added;
+    if (index === 2) mesh.visible = state.layers.removed;
+  });
+  toggleAdded.classList.toggle("active", state.layers.added);
+  toggleRemoved.classList.toggle("active", state.layers.removed);
+  toggleUnchanged.classList.toggle("active", state.layers.unchanged);
+}
+
 function fitCameraToMeshes(meshes) {
   const box = new THREE.Box3();
   meshes.forEach((mesh) => box.expandByObject(mesh));
@@ -186,6 +210,7 @@ async function loadDiff(urls) {
   ]);
   meshes.forEach((mesh) => scene.add(mesh));
   state.meshes = meshes;
+  updateLayerVisibility();
   exportScreenshotButton.disabled = false;
   fitCameraToMeshes(meshes);
   viewerPlaceholder.classList.add("hidden");
@@ -352,6 +377,11 @@ async function compareSelected(isAutoLoad = false) {
     if (!response.ok) throw new Error(payload.error || "Compare failed.");
     await loadDiff(payload.urls);
     setViewerStatus(`Comparison loaded using ${payload.method || "available"} diff method.`);
+    diffMethod.textContent = payload.method || "unknown";
+    diffConfidence.textContent = payload.confidence || "unknown";
+    addedVolume.textContent = `${payload.metrics?.added_volume ?? "—"} cm³`;
+    removedVolume.textContent = `${payload.metrics?.removed_volume ?? "—"} cm³`;
+    comparisonSummary.classList.remove("hidden");
     if (payload.warning) showToast(payload.warning, "info");
     if (!isAutoLoad) showToast("Comparison ready.", "success");
   } catch (error) {
@@ -424,6 +454,18 @@ resetSelection.addEventListener("click", () => {
 uploadForm.addEventListener("submit", uploadRevision);
 revealSlider.addEventListener("input", updateOpacity);
 revisionSearch.addEventListener("input", applyFilter);
+toggleAdded.addEventListener("click", () => {
+  state.layers.added = !state.layers.added;
+  updateLayerVisibility();
+});
+toggleRemoved.addEventListener("click", () => {
+  state.layers.removed = !state.layers.removed;
+  updateLayerVisibility();
+});
+toggleUnchanged.addEventListener("click", () => {
+  state.layers.unchanged = !state.layers.unchanged;
+  updateLayerVisibility();
+});
 
 fileInput.addEventListener("change", () => {
   fileName.textContent = fileInput.files[0]?.name || "or click to browse .stl, .step, .obj, .iges";

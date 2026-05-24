@@ -65,8 +65,8 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def json_error(message: str, status: int = 400):
-    response = jsonify({"error": message})
+def json_error(message: str, status: int = 400, code: str | None = None):
+    response = jsonify({"ok": False, "error": message, "code": code or "request_failed"})
     response.status_code = status
     return response
 
@@ -75,7 +75,7 @@ def json_error(message: str, status: int = 400):
 def allow_frontend_bridge(response):
     response.headers["Access-Control-Allow-Origin"] = os.getenv("FRONTEND_ORIGIN", "http://127.0.0.1:3000")
     response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-User-Id"
-    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, OPTIONS"
     return response
 
 
@@ -281,6 +281,7 @@ def seed_demo_revisions() -> None:
 
 def seed_demo_workspace() -> None:
     if WORKSPACE_FILE.exists() and load_workspace()["repositories"]:
+        normalize_workspace()
         return
 
     firmware_path = ARTIFACT_DIR / "motor_controller.cpp"
@@ -294,6 +295,23 @@ def seed_demo_workspace() -> None:
         notes_path.write_text("# Shield upgrade\n- widened bracket\n- updated harness route\n", encoding="utf-8")
 
     repo_id = "repo-orbital-labs"
+    github_connector = {
+        "github_repo_url": "https://github.com/orbital-labs/servo-firmware",
+        "github_project_url": "https://github.com/orgs/orbital-labs/projects/7",
+        "sync_status": "linked",
+        "latest_software_commit": {
+            "sha": "8f4c2a1",
+            "message": "firmware: raise current limit for shield upgrade",
+            "author": "firmware-team",
+            "created_at": "2026-05-14T08:10:00+00:00",
+            "url": "https://github.com/orbital-labs/servo-firmware/commit/8f4c2a1",
+        },
+        "cross_team_reviewers": [
+            {"name": "Alex Romero", "discipline": "mechanical", "status": "changes_requested"},
+            {"name": "Nora Patel", "discipline": "firmware", "status": "watching"},
+            {"name": "Maya Chen", "discipline": "electrical", "status": "approved"},
+        ],
+    }
     main_commit = {
         "id": "c-main-001",
         "message": "Initial mechatronic baseline",
@@ -358,6 +376,7 @@ def seed_demo_workspace() -> None:
                 "description": "Cross-disciplinary control board for the servo arm shield upgrade.",
                 "visibility": "private",
                 "created_at": "2026-05-14T07:50:00+00:00",
+                "github_connector": github_connector,
                 "branches": [
                     {"name": "main", "head_commit_id": "c-main-001"},
                     {"name": "shield-upgrade", "head_commit_id": "c-feature-002"},
@@ -372,10 +391,13 @@ def seed_demo_workspace() -> None:
                         "target_branch": "main",
                         "source_commit_id": "c-feature-002",
                         "target_commit_id": "c-main-001",
+                        "github_pr_url": "https://github.com/orbital-labs/servo-firmware/pull/42",
+                        "sync_status": "linked",
                         "author_id": "u-member",
                         "status": "open",
                         "review_state": "changes_requested",
                         "created_at": "2026-05-14T08:14:00+00:00",
+                        "annotations": [],
                         "comments": [
                             {
                                 "id": "comment-1",
@@ -390,6 +412,52 @@ def seed_demo_workspace() -> None:
         ],
     }
     save_workspace(workspace)
+
+
+def default_github_connector(repo: dict[str, Any]) -> dict[str, Any]:
+    owner = repo.get("owner", "workspace")
+    name = repo.get("name", "hardware-project")
+    return {
+        "github_repo_url": f"https://github.com/{owner}/servo-firmware",
+        "github_project_url": f"https://github.com/orgs/{owner}/projects/7",
+        "sync_status": "linked",
+        "latest_software_commit": {
+            "sha": "8f4c2a1",
+            "message": "firmware: raise current limit for shield upgrade",
+            "author": "firmware-team",
+            "created_at": "2026-05-14T08:10:00+00:00",
+            "url": f"https://github.com/{owner}/servo-firmware/commit/8f4c2a1",
+        },
+        "cross_team_reviewers": [
+            {"name": "Alex Romero", "discipline": "mechanical", "status": "changes_requested"},
+            {"name": "Nora Patel", "discipline": "firmware", "status": "watching"},
+            {"name": "Maya Chen", "discipline": "electrical", "status": "approved"},
+        ],
+    }
+
+
+def normalize_workspace() -> None:
+    workspace = load_workspace()
+    changed = False
+    workspace.setdefault("users", DEMO_USERS)
+    for repo in workspace.get("repositories", []):
+        if "github_connector" not in repo:
+            repo["github_connector"] = default_github_connector(repo)
+            changed = True
+        connector = repo["github_connector"]
+        connector.setdefault("sync_status", "linked")
+        connector.setdefault("cross_team_reviewers", default_github_connector(repo)["cross_team_reviewers"])
+        connector.setdefault("latest_software_commit", default_github_connector(repo)["latest_software_commit"])
+        for pull_request in repo.get("pull_requests", []):
+            if "github_pr_url" not in pull_request:
+                pull_request["github_pr_url"] = connector["github_repo_url"].rstrip("/") + "/pull/42"
+                changed = True
+            if "sync_status" not in pull_request:
+                pull_request["sync_status"] = connector.get("sync_status", "linked")
+                changed = True
+            pull_request.setdefault("annotations", [])
+    if changed:
+        save_workspace(workspace)
 
 
 def compute_diff(id1: str, id2: str) -> dict[str, Any]:
@@ -408,8 +476,10 @@ def compute_diff(id1: str, id2: str) -> dict[str, Any]:
         "id1": id1,
         "id2": id2,
         "method": result["method"],
+        "confidence": result["confidence"],
         "warning": result["warning"],
         "urls": urls,
+        "metrics": result["metrics"],
     }
     diff_cache[key] = payload
     return payload
@@ -445,7 +515,26 @@ def favicon():
 
 @app.get("/api/health")
 def health():
-    return jsonify({"ok": True, "preview_mode": PREVIEW_MODE})
+    return jsonify(
+        {
+            "ok": True,
+            "preview_mode": PREVIEW_MODE,
+            "demo_reset_available": not PREVIEW_MODE,
+            "frontend_origin": os.getenv("FRONTEND_ORIGIN", "http://127.0.0.1:3000"),
+        }
+    )
+
+
+@app.post("/api/demo/reset")
+def reset_demo():
+    locked = preview_locked()
+    if locked:
+        return locked
+    if WORKSPACE_FILE.exists():
+        WORKSPACE_FILE.unlink()
+    diff_cache.clear()
+    seed_demo_workspace()
+    return jsonify({"ok": True, "workspace": load_workspace()})
 
 
 @app.errorhandler(404)
@@ -526,6 +615,7 @@ def repositories():
                 "owner": repo["owner"],
                 "description": repo["description"],
                 "visibility": repo["visibility"],
+                "github_connector": repo.get("github_connector", default_github_connector(repo)),
                 "open_pull_requests": sum(pr["status"] == "open" for pr in repo["pull_requests"]),
                 "latest_commit": repo["commits"][-1] if repo["commits"] else None,
                 "latest_pull_request": repo["pull_requests"][-1] if repo["pull_requests"] else None,
@@ -559,6 +649,13 @@ def create_repository():
         "description": str(payload.get("description", "")).strip(),
         "visibility": payload.get("visibility", "private"),
         "created_at": utc_now(),
+        "github_connector": {
+            "github_repo_url": str(payload.get("github_repo_url", "")).strip(),
+            "github_project_url": str(payload.get("github_project_url", "")).strip(),
+            "sync_status": "unlinked",
+            "latest_software_commit": None,
+            "cross_team_reviewers": [],
+        },
         "branches": [{"name": "main", "head_commit_id": None}],
         "commits": [],
         "pull_requests": [],
@@ -577,16 +674,41 @@ def repository_detail(repo_id: str):
     return jsonify({"repository": repo, "users": workspace["users"]})
 
 
+@app.patch("/api/repositories/<repo_id>/github-link")
+def update_github_link(repo_id: str):
+    locked = preview_locked()
+    if locked:
+        return locked
+    payload = request.get_json(silent=True) or {}
+    workspace = load_workspace()
+    _user, error = require_role(workspace, {"owner", "member"})
+    if error:
+        return error
+    repo = repo_by_id(workspace, repo_id)
+    if not repo:
+        return json_error("Repository not found.", 404, "repository_not_found")
+    connector = repo.setdefault("github_connector", default_github_connector(repo))
+    github_repo_url = str(payload.get("github_repo_url", connector.get("github_repo_url", ""))).strip()
+    github_project_url = str(payload.get("github_project_url", connector.get("github_project_url", ""))).strip()
+    if github_repo_url and not github_repo_url.startswith(("https://github.com/", "http://github.com/")):
+        return json_error("GitHub repository URL must point to github.com.", 400, "invalid_github_url")
+    connector["github_repo_url"] = github_repo_url
+    connector["github_project_url"] = github_project_url
+    connector["sync_status"] = "linked" if github_repo_url else "unlinked"
+    save_workspace(workspace)
+    return jsonify(connector)
+
+
 @app.get("/api/repositories/<repo_id>/tree")
 def repository_tree(repo_id: str):
     workspace = load_workspace()
     repo = repo_by_id(workspace, repo_id)
     if not repo:
-        return json_error("Repository not found.", 404)
+        return json_error("Repository not found.", 404, "repository_not_found")
     branch_name = request.args.get("branch", "main")
     branch = branch_by_name(repo, branch_name)
     if not branch:
-        return json_error("Branch not found.", 404)
+        return json_error(f"Branch '{branch_name}' was not found.", 404, "branch_not_found")
     head = commit_by_id(repo, branch["head_commit_id"]) if branch["head_commit_id"] else None
     return jsonify(head["artifacts"] if head else [])
 
@@ -714,7 +836,23 @@ def create_pull_request(repo_id: str):
     source = payload.get("source_branch")
     target = payload.get("target_branch", "main")
     if not branch_by_name(repo, source or "") or not branch_by_name(repo, target):
-        return json_error("Both source and target branches must exist.", 404)
+        return json_error("Both source and target branches must exist.", 404, "branch_not_found")
+    source_commit = commit_by_id(repo, branch_by_name(repo, source)["head_commit_id"])
+    target_commit = commit_by_id(repo, branch_by_name(repo, target)["head_commit_id"])
+    source_mechanical = next(
+        (artifact for artifact in (source_commit or {}).get("artifacts", []) if artifact.get("revision_id")),
+        None,
+    )
+    target_mechanical = next(
+        (artifact for artifact in (target_commit or {}).get("artifacts", []) if artifact.get("revision_id")),
+        None,
+    )
+    if not source_mechanical or not target_mechanical:
+        return json_error(
+            "CAD review requires mechanical revisions on both source and target branches.",
+            409,
+            "missing_mechanical_revision",
+        )
     pull_request = {
         "id": uuid.uuid4().hex,
         "number": len(repo["pull_requests"]) + 1,
@@ -723,10 +861,13 @@ def create_pull_request(repo_id: str):
         "target_branch": target,
         "source_commit_id": branch_by_name(repo, source)["head_commit_id"],
         "target_commit_id": branch_by_name(repo, target)["head_commit_id"],
+        "github_pr_url": repo.get("github_connector", {}).get("github_repo_url", "").rstrip("/") + "/pull/new",
+        "sync_status": repo.get("github_connector", {}).get("sync_status", "unlinked"),
         "author_id": payload.get("author_id", "u-member"),
         "status": "open",
         "review_state": "pending",
         "created_at": utc_now(),
+        "annotations": [],
         "comments": [],
     }
     repo["pull_requests"].append(pull_request)
@@ -743,6 +884,7 @@ def pull_request_detail(repo_id: str, pr_id: str):
     pull_request = pull_request_by_id(repo, pr_id)
     if not pull_request:
         return json_error("Pull request not found.", 404)
+    pull_request.setdefault("annotations", [])
     source_branch = branch_by_name(repo, pull_request["source_branch"])
     target_branch = branch_by_name(repo, pull_request["target_branch"])
     source_commit_id = pull_request.get("source_commit_id")
@@ -814,6 +956,60 @@ def comment_on_pull_request(repo_id: str, pr_id: str):
     return jsonify(comment), 201
 
 
+@app.post("/api/repositories/<repo_id>/pull-requests/<pr_id>/annotations")
+def create_pull_request_annotation(repo_id: str, pr_id: str):
+    locked = preview_locked()
+    if locked:
+        return locked
+    payload = request.get_json(silent=True) or {}
+    position = payload.get("position")
+    if (
+        not isinstance(position, list)
+        or len(position) != 3
+        or not all(isinstance(value, (int, float)) for value in position)
+    ):
+        return json_error("Annotation position must contain three numeric values.", 400)
+    workspace = load_workspace()
+    repo = repo_by_id(workspace, repo_id)
+    pull_request = pull_request_by_id(repo, pr_id) if repo else None
+    if not pull_request:
+        return json_error("Pull request not found.", 404)
+    annotations = pull_request.setdefault("annotations", [])
+    annotation = {
+        "id": uuid.uuid4().hex,
+        "index": len(annotations) + 1,
+        "position": position,
+        "body": "",
+        "created_at": utc_now(),
+    }
+    annotations.append(annotation)
+    save_workspace(workspace)
+    return jsonify(annotation), 201
+
+
+@app.patch("/api/repositories/<repo_id>/pull-requests/<pr_id>/annotations/<annotation_id>")
+def update_pull_request_annotation(repo_id: str, pr_id: str, annotation_id: str):
+    locked = preview_locked()
+    if locked:
+        return locked
+    payload = request.get_json(silent=True) or {}
+    body = str(payload.get("body", ""))
+    workspace = load_workspace()
+    repo = repo_by_id(workspace, repo_id)
+    pull_request = pull_request_by_id(repo, pr_id) if repo else None
+    if not pull_request:
+        return json_error("Pull request not found.", 404)
+    annotation = next(
+        (item for item in pull_request.setdefault("annotations", []) if item["id"] == annotation_id),
+        None,
+    )
+    if not annotation:
+        return json_error("Annotation not found.", 404)
+    annotation["body"] = body
+    save_workspace(workspace)
+    return jsonify(annotation)
+
+
 @app.post("/api/repositories/<repo_id>/pull-requests/<pr_id>/merge")
 def merge_pull_request(repo_id: str, pr_id: str):
     locked = preview_locked()
@@ -843,16 +1039,19 @@ def compare():
     id1 = payload.get("id1")
     id2 = payload.get("id2")
     if not id1 or not id2:
-        return json_error("JSON body must include id1 and id2.", 400)
+        return json_error("JSON body must include id1 and id2.", 400, "missing_revision_ids")
     if id1 == id2:
-        return json_error("Choose two different revisions.", 400)
+        return json_error("Choose two different revisions.", 400, "same_revision")
 
     try:
         future = executor.submit(compute_diff, id1, id2)
         return jsonify(future.result())
+    except ValueError as exc:
+        app.logger.warning("Compare failed: %s", exc)
+        return json_error(str(exc), 404, "revision_not_found")
     except Exception as exc:
         app.logger.warning("Compare failed: %s", exc)
-        return json_error("Compare failed.", 422)
+        return json_error("Compare failed while generating CAD overlays.", 422, "compare_failed")
 
 
 @app.get("/api/download")

@@ -9,7 +9,7 @@ Syncad is a preview-stage hardware review product for comparing CAD changes and 
 - Decimates uploaded meshes to 100,000 faces when possible.
 - Generates 512x512 thumbnails for each revision.
 - Compares two revisions with centroid alignment.
-- Uses boolean CAD diff when available and falls back to point-to-surface distance classification.
+- Uses boolean CAD diff by default when geometry allows it and falls back to point-to-surface distance classification when needed.
 - Exports three PLY overlays:
   - gray unchanged geometry
   - green added material
@@ -162,7 +162,12 @@ Returns:
   "id1": "revision-id-a",
   "id2": "revision-id-b",
   "method": "boolean",
+  "confidence": "high",
   "warning": null,
+  "metrics": {
+    "added_volume": 0.79,
+    "removed_volume": 0.32
+  },
   "urls": {
     "unchanged": "/static/assets/diff/example_unchanged.ply",
     "added": "/static/assets/diff/example_added.ply",

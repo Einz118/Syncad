@@ -1,70 +1,124 @@
 "use client";
 
-import { Boxes, GitPullRequest, Home, Radar, Search } from "lucide-react";
+import { Boxes, GitBranch, GitPullRequest, Home, Layers3, Search, Settings2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { CommandPalette } from "@/components/command-palette";
 
 export function AppShell({
   breadcrumb,
+  repository,
+  repositoryId,
+  activeTab = "CAD diff",
   children,
 }: {
   breadcrumb: string[];
+  repository?: { owner: string; name: string; visibility?: string; description?: string };
+  repositoryId?: string;
+  activeTab?: string;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setOpen(true);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  const tabs = [
+    { label: "Code", href: repositoryId ? `/repositories/${repositoryId}` : undefined },
+    { label: "Pull requests", href: repositoryId ? `/repositories/${repositoryId}#pull-requests` : undefined },
+    { label: "CAD diff", href: undefined },
+  ];
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-200">
-      <aside className="fixed inset-y-0 left-0 hidden w-16 border-r border-zinc-800 bg-zinc-950 lg:flex lg:flex-col lg:items-center lg:gap-4 lg:py-5">
-        <Boxes className="mb-4 text-emerald-400" />
-        <Link href="/" className="rounded-xl p-3 text-zinc-400 transition hover:bg-zinc-900 hover:text-white">
-          <Home />
-        </Link>
-        <Link href="/" className="rounded-xl p-3 text-zinc-400 transition hover:bg-zinc-900 hover:text-white">
-          <GitPullRequest />
-        </Link>
-        <button className="rounded-xl p-3 text-zinc-400 transition hover:bg-zinc-900 hover:text-white">
-          <Radar />
-        </button>
-      </aside>
-
-      <div className="lg:pl-16">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-zinc-800 bg-zinc-950/90 px-4 backdrop-blur md:px-6">
-          <div className="mono flex min-w-0 items-center gap-2 text-sm text-zinc-400">
-            {breadcrumb.map((part, index) => (
-              <span key={`${part}-${index}`} className={index === breadcrumb.length - 1 ? "truncate text-zinc-100" : ""}>
-                {index > 0 ? " / " : ""}
-                {part}
-              </span>
-            ))}
+    <div className="min-h-screen bg-[#07090d] text-[#e6edf3]">
+      <header className="sticky top-0 z-40 border-b border-[#242932] bg-[#05070a]/95 text-white backdrop-blur">
+        <div className="flex h-14 items-center gap-3 px-4">
+          <Link href="/" className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-[#f0f6fc] text-[#010409]">
+            <Boxes size={18} />
+          </Link>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold leading-tight">Syncad</p>
+            <p className="hidden text-xs text-[#8b949e] sm:block">CAD pull requests for mechatronic teams</p>
           </div>
-          <button
-            onClick={() => setOpen(true)}
-            className="flex h-10 items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900 px-3 text-sm text-zinc-400 transition hover:bg-zinc-800"
-          >
-            <Search size={16} />
-            <span className="hidden sm:inline">Search files or commits</span>
-            <kbd className="mono rounded border border-zinc-700 px-1.5 py-0.5 text-xs">⌘K</kbd>
-          </button>
-        </header>
-        <div className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-2 text-xs text-amber-200 md:px-6">
-          Preview build · seeded demo data · review actions are intentionally read-only.
+          <div className="ml-auto hidden h-9 min-w-[320px] items-center gap-2 rounded-md border border-[#2f3743] bg-[#0d1117] px-3 text-sm text-[#8b949e] md:flex">
+            <Search size={15} />
+            Search files, commits, MPRs
+            <span className="ml-auto rounded border border-[#30363d] px-1.5 py-0.5 text-[11px]">Ctrl K</span>
+          </div>
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-[#1f883d] text-xs font-bold">LT</span>
         </div>
-        {children}
+      </header>
+
+      <div className="grid min-h-[calc(100vh-56px)] lg:grid-cols-[72px_minmax(0,1fr)]">
+        <aside className="hidden border-r border-[#242932] bg-[#090c12] px-3 py-4 lg:block">
+          <nav className="space-y-2">
+            <RailLink href="/" icon={<Home size={18} />} active={!repositoryId} label="Home" />
+            <RailLink href={repositoryId ? `/repositories/${repositoryId}` : "/"} icon={<GitBranch size={18} />} active={activeTab === "Code"} label="Repo" />
+            <RailLink href={repositoryId ? `/repositories/${repositoryId}#pull-requests` : "/"} icon={<GitPullRequest size={18} />} active={activeTab === "Pull requests"} label="MPRs" />
+            <RailLink href="#" icon={<Layers3 size={18} />} active={activeTab === "CAD diff"} label="Diff" />
+            <RailLink href="#" icon={<Settings2 size={18} />} active={false} label="Settings" />
+          </nav>
+        </aside>
+
+        <div className="min-w-0">
+          <div className="border-b border-[#242932] bg-[#0b0f16] px-4 md:px-6">
+            {repository ? (
+              <>
+                <section className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-[#8b949e]">
+                      <GitBranch size={16} />
+                      <span>{repository.owner}</span>
+                      <span>/</span>
+                      <strong className="truncate text-xl font-semibold text-[#e6edf3]">{repository.name}</strong>
+                      {repository.visibility ? (
+                        <span className="rounded-full border border-[#343b47] px-2 py-0.5 text-xs">{repository.visibility}</span>
+                      ) : null}
+                    </div>
+                    {repository.description ? <p className="mt-1 max-w-3xl text-sm text-[#8b949e]">{repository.description}</p> : null}
+                  </div>
+                </section>
+                <nav className="flex gap-1 overflow-x-auto text-sm">
+                  {tabs.map((tab) => {
+                    const className = `whitespace-nowrap border-b-2 px-3 py-3 ${
+                      tab.label === activeTab ? "border-[#f78166] font-semibold text-[#e6edf3]" : "border-transparent text-[#8b949e] hover:text-[#e6edf3]"
+                    }`;
+                    return tab.href ? (
+                      <Link key={tab.label} href={tab.href} className={className}>
+                        {tab.label}
+                      </Link>
+                    ) : (
+                      <span key={tab.label} className={className}>
+                        {tab.label}
+                      </span>
+                    );
+                  })}
+                </nav>
+              </>
+            ) : (
+              <div className="mono py-4 text-sm text-[#8b949e]">{breadcrumb.join(" / ")}</div>
+            )}
+          </div>
+          {children}
+        </div>
       </div>
-      <CommandPalette open={open} onClose={() => setOpen(false)} />
     </div>
+  );
+}
+
+function RailLink({
+  href,
+  icon,
+  active,
+  label,
+}: {
+  href: string;
+  icon: React.ReactNode;
+  active: boolean;
+  label: string;
+}) {
+  return (
+    <Link
+      href={href}
+      title={label}
+      className={`grid h-11 w-11 place-items-center rounded-md border ${
+        active ? "border-[#3fb950]/50 bg-[#12301f] text-[#7ee787]" : "border-transparent text-[#8b949e] hover:bg-[#151b23] hover:text-[#e6edf3]"
+      }`}
+    >
+      {icon}
+    </Link>
   );
 }

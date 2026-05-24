@@ -60,6 +60,25 @@
       </div>
     </div>
 
+    <div id="comparisonSummary" class="comparison-summary hidden" aria-live="polite">
+      <div>
+        <span>Diff method</span>
+        <strong id="diffMethod">—</strong>
+      </div>
+      <div>
+        <span>Confidence</span>
+        <strong id="diffConfidence">—</strong>
+      </div>
+      <div>
+        <span>Added material</span>
+        <strong id="addedVolume">—</strong>
+      </div>
+      <div>
+        <span>Removed material</span>
+        <strong id="removedVolume">—</strong>
+      </div>
+    </div>
+
     <div class="viewer-stage">
       <canvas id="viewerCanvas" aria-label="Interactive 3D CAD diff viewer"></canvas>
       <div id="viewerPlaceholder" class="viewer-placeholder">
@@ -70,6 +89,11 @@
         </div>
       </div>
       <div class="slider-panel">
+        <div class="layer-toggles" aria-label="Diff layer controls">
+          <button id="toggleAdded" type="button" class="layer-toggle active"><i class="legend-dot added"></i>Added</button>
+          <button id="toggleRemoved" type="button" class="layer-toggle active"><i class="legend-dot removed"></i>Removed</button>
+          <button id="toggleUnchanged" type="button" class="layer-toggle active"><i class="legend-dot neutral"></i>Unchanged</button>
+        </div>
         <label for="revealSlider">
           <span>Change overlay opacity</span>
           <output id="opacityValue" for="revealSlider">90%</output>
