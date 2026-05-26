@@ -44,6 +44,10 @@ export async function getDiff(id1: string, id2: string): Promise<DiffResult> {
       added: `${API_BASE}${payload.urls.added}`,
       removed: `${API_BASE}${payload.urls.removed}`,
     },
+    model_urls: {
+      old: `${API_BASE}${payload.model_urls?.old ?? `/api/revisions/${id1}/model`}`,
+      new: `${API_BASE}${payload.model_urls?.new ?? `/api/revisions/${id2}/model`}`,
+    },
     metrics: payload.metrics,
     method: payload.method,
     confidence: payload.confidence,

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Boxes, GitBranch, Github, GitPullRequest, Link2, UploadCloud } from "lucide-react";
+import { Box, GitBranch, Github, GitPullRequest, Link2, UploadCloud } from "lucide-react";
 import { createBranch, createCommit, createPullRequest, updateGithubLink } from "@/lib/api";
 import type { Artifact, RepositoryDetail } from "@/lib/types";
 
@@ -96,158 +96,145 @@ export function RepositoryWorkspace({
   }
 
   return (
-    <main className="mx-auto grid max-w-[1440px] gap-4 p-4 md:p-6 xl:grid-cols-[250px_minmax(0,1fr)_340px]">
-      <aside className="space-y-4">
-        <Panel title="Branches" icon={<GitBranch size={16} />}>
-          <div className="space-y-2">
-            {repo.branches.map((branch) => {
-              const head = branch.head_commit_id ? commitsById.get(branch.head_commit_id) : null;
-              return (
-                <div key={branch.name} className="rounded border border-[#242932] bg-[#0d1117] p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="mono text-sm text-[#f0f6fc]">{branch.name}</span>
-                    <span className={branchMechanicalReady(branch.name) ? "text-xs text-[#3fb950]" : "text-xs text-[#d29922]"}>
-                      {branchMechanicalReady(branch.name) ? "CAD ready" : "No CAD"}
-                    </span>
+    <main className="min-h-[calc(100vh-54px)] bg-[#070b10] p-1.5">
+      <div className="grid gap-1.5 xl:grid-cols-[220px_minmax(0,1fr)_300px]">
+        <aside className="space-y-1.5">
+          <Panel title="Branches" icon={<GitBranch size={14} />}>
+            <div className="space-y-1.5">
+              {repo.branches.map((branch) => {
+                const head = branch.head_commit_id ? commitsById.get(branch.head_commit_id) : null;
+                return (
+                  <div key={branch.name} className="rounded border border-[#202a36] bg-[#0f151d] p-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="mono truncate text-[12px] text-white">{branch.name}</span>
+                      <span className={branchMechanicalReady(branch.name) ? "text-[10px] text-[#39b96f]" : "text-[10px] text-[#d9a441]"}>
+                        {branchMechanicalReady(branch.name) ? "CAD ready" : "No CAD"}
+                      </span>
+                    </div>
+                    <p className="mt-1 truncate text-[11px] text-[#87919d]">{head?.message ?? "No commits"}</p>
                   </div>
-                  <p className="mt-1 text-xs text-[#8b949e]">{head?.message ?? "No commits"}</p>
-                </div>
-              );
-            })}
-          </div>
-        </Panel>
-
-        <Panel title="GitHub connector" icon={<Github size={16} />}>
-          <form onSubmit={handleGithub} className="space-y-3">
-            <p className="text-sm text-[#8b949e]">Link the mechanical project to the firmware repository.</p>
-            <input
-              value={githubUrl}
-              onChange={(event) => setGithubUrl(event.target.value)}
-              className="w-full rounded-md border border-[#343b47] bg-[#0d1117] px-3 py-2 text-sm outline-none focus:border-[#58a6ff]"
-            />
-            <button disabled={previewMode || !githubUrl.trim()} className="inline-flex items-center gap-2 rounded-md border border-[#343b47] px-3 py-2 text-sm font-semibold disabled:opacity-50">
-              <Link2 size={15} />
-              Link project
-            </button>
-          </form>
-          {connector?.latest_software_commit ? (
-            <div className="mt-4 rounded border border-[#242932] bg-[#0d1117] p-3 text-sm">
-              <p className="mono text-[#79c0ff]">{connector.latest_software_commit.sha}</p>
-              <p className="mt-1 text-[#c9d1d9]">{connector.latest_software_commit.message}</p>
+                );
+              })}
             </div>
-          ) : null}
-        </Panel>
-      </aside>
+          </Panel>
 
-      <section className="space-y-4">
-        <Panel title="Files on main" icon={<Boxes size={16} />}>
-          {tree.length === 0 ? (
-            <p className="text-sm text-[#8b949e]">No files yet. Upload a first commit to begin.</p>
-          ) : (
-            <div className="overflow-hidden rounded-md border border-[#242932]">
-              {tree.map((artifact) => (
-                <div key={artifact.id} className="grid grid-cols-[minmax(0,1fr)_100px_90px] items-center gap-3 border-b border-[#242932] px-3 py-3 text-sm last:border-b-0">
-                  <span className="truncate text-[#e6edf3]">{artifact.path}</span>
-                  <span className="uppercase text-[#8b949e]">{artifact.type}</span>
-                  <span className={artifact.revision_id ? "text-[#3fb950]" : "text-[#8b949e]"}>{artifact.revision_id ? "versioned" : "tracked"}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </Panel>
+          <Panel title="GitHub connector" icon={<Github size={14} />}>
+            <form onSubmit={handleGithub} className="space-y-2">
+              <p className="text-[11px] leading-5 text-[#87919d]">Link mechanical work to the firmware repository.</p>
+              <input value={githubUrl} onChange={(event) => setGithubUrl(event.target.value)} className="field" />
+              <button disabled={previewMode || !githubUrl.trim()} className="syncad-btn">
+                <Link2 size={13} />
+                Link project
+              </button>
+            </form>
+          </Panel>
+        </aside>
 
-        <Panel title="Pull requests" id="pull-requests" icon={<GitPullRequest size={16} />}>
-          {repo.pull_requests.length === 0 ? (
-            <p className="text-sm text-[#8b949e]">No pull requests yet.</p>
-          ) : (
-            <div className="grid gap-3">
+        <section className="space-y-1.5">
+          <Panel title="Files on main" icon={<Box size={14} />}>
+            {tree.length === 0 ? (
+              <p className="text-[12px] text-[#87919d]">No files yet. Upload a first commit to begin.</p>
+            ) : (
+              <div className="overflow-hidden rounded border border-[#202a36]">
+                {tree.map((artifact) => (
+                  <div key={artifact.id} className="grid grid-cols-[minmax(0,1fr)_90px_76px] items-center gap-3 border-b border-[#202a36] px-3 py-2 text-[12px] last:border-b-0">
+                    <span className="truncate text-[#dce6f1]">{artifact.path}</span>
+                    <span className="uppercase text-[#87919d]">{artifact.type}</span>
+                    <span className={artifact.revision_id ? "text-[#39b96f]" : "text-[#87919d]"}>{artifact.revision_id ? "versioned" : "tracked"}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+
+          <Panel title="Pull requests" id="pull-requests" icon={<GitPullRequest size={14} />}>
+            <div className="grid gap-1.5">
               {repo.pull_requests.map((pr) => (
-                <Link key={pr.id} href={`/mpr/${repo.id}/${pr.id}`} className="rounded-md border border-[#2a313c] bg-[#0d1117] p-4 hover:border-[#58a6ff]/60">
+                <Link key={pr.id} href={`/mpr/${repo.id}/${pr.id}`} className="rounded border border-[#202a36] bg-[#0f151d] p-3 hover:border-[#49617a]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="font-semibold text-[#f0f6fc]">#{pr.number} {pr.title}</span>
-                    <span className="rounded-full bg-[#12301f] px-2 py-1 text-xs font-semibold text-[#7ee787]">{pr.status}</span>
+                    <span className="text-[13px] font-semibold text-white">#{pr.number} {pr.title}</span>
+                    <span className="rounded-full bg-[#153722] px-2 py-0.5 text-[10px] font-semibold text-[#6bdf91]">{pr.status}</span>
                   </div>
-                  <p className="mt-2 text-sm text-[#8b949e]">{pr.source_branch} into {pr.target_branch}</p>
-                  <p className="mt-2 flex items-center gap-2 text-sm text-[#79c0ff]"><Github size={14} /> {pr.github_pr_url ?? connector?.github_repo_url}</p>
+                  <p className="mt-1 text-[12px] text-[#87919d]">{pr.source_branch} into {pr.target_branch}</p>
+                  <p className="mt-2 flex min-w-0 items-center gap-2 text-[12px] text-[#6f9cff]"><Github size={13} /> <span className="truncate">{pr.github_pr_url ?? connector?.github_repo_url}</span></p>
                 </Link>
               ))}
             </div>
-          )}
-        </Panel>
-      </section>
-
-      <aside className="space-y-4">
-        {previewMode ? (
-          <Panel title="Preview mode">
-            <p className="text-sm text-[#8b949e]">This deployment is read-only. Run the backend with PREVIEW_MODE=false to work live.</p>
           </Panel>
-        ) : null}
+        </section>
 
-        <Panel title="Create branch">
-          <form onSubmit={handleBranch} className="space-y-3">
-            <input value={branchName} onChange={(event) => setBranchName(event.target.value)} placeholder="sensor-tab-relocation" className="field" />
-            <select value={sourceBranch} onChange={(event) => setSourceBranch(event.target.value)} className="field">
-              {repo.branches.map((branch) => <option key={branch.name}>{branch.name}</option>)}
-            </select>
-            <button disabled={previewMode || !branchName.trim()} className="primary-action">Create branch</button>
-          </form>
-        </Panel>
+        <aside className="space-y-1.5">
+          {previewMode ? (
+            <Panel title="Preview mode">
+              <p className="text-[12px] text-[#87919d]">This deployment is read-only. Run the backend with PREVIEW_MODE=false to work live.</p>
+            </Panel>
+          ) : null}
+          <Panel title="Create branch">
+            <form onSubmit={handleBranch} className="space-y-2">
+              <input value={branchName} onChange={(event) => setBranchName(event.target.value)} placeholder="sensor-tab-relocation" className="field" />
+              <select value={sourceBranch} onChange={(event) => setSourceBranch(event.target.value)} className="field">
+                {repo.branches.map((branch) => <option key={branch.name}>{branch.name}</option>)}
+              </select>
+              <button disabled={previewMode || !branchName.trim()} className="primary-action">Create branch</button>
+            </form>
+          </Panel>
 
-        <Panel title="Upload commit" icon={<UploadCloud size={16} />}>
-          <form onSubmit={handleCommit} className="space-y-3">
-            <select value={commitBranch} onChange={(event) => setCommitBranch(event.target.value)} className="field">
-              {repo.branches.map((branch) => <option key={branch.name}>{branch.name}</option>)}
-            </select>
-            <input value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Move sensor tab 3mm right" className="field" />
-            <input type="file" multiple onChange={(event) => setFiles(Array.from(event.target.files ?? []))} className="block w-full text-sm text-[#8b949e]" />
-            <button disabled={previewMode || !message.trim() || files.length === 0} className="primary-action">Create commit</button>
-          </form>
-        </Panel>
+          <Panel title="Upload commit" icon={<UploadCloud size={14} />}>
+            <form onSubmit={handleCommit} className="space-y-2">
+              <select value={commitBranch} onChange={(event) => setCommitBranch(event.target.value)} className="field">
+                {repo.branches.map((branch) => <option key={branch.name}>{branch.name}</option>)}
+              </select>
+              <input value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Move sensor tab 3mm right" className="field" />
+              <input type="file" multiple onChange={(event) => setFiles(Array.from(event.target.files ?? []))} className="block w-full text-[12px] text-[#87919d]" />
+              <button disabled={previewMode || !message.trim() || files.length === 0} className="primary-action">Create commit</button>
+            </form>
+          </Panel>
 
-        <Panel title="Open MPR">
-          <form onSubmit={handlePr} className="space-y-3">
-            <input value={prTitle} onChange={(event) => setPrTitle(event.target.value)} placeholder="Review bracket clearance" className="field" />
-            <select value={prSource} onChange={(event) => setPrSource(event.target.value)} className="field">
-              {repo.branches.map((branch) => <option key={branch.name}>{branch.name}</option>)}
-            </select>
-            <select value={prTarget} onChange={(event) => setPrTarget(event.target.value)} className="field">
-              {repo.branches.map((branch) => <option key={branch.name}>{branch.name}</option>)}
-            </select>
-            {!sourceReady || !targetReady ? <p className="text-sm text-[#d29922]">CAD review requires mechanical revisions on both selected branches.</p> : null}
-            <button disabled={previewMode || !prTitle.trim() || prSource === prTarget || !sourceReady || !targetReady} className="primary-action">Open MPR</button>
-          </form>
-        </Panel>
+          <Panel title="Open MPR">
+            <form onSubmit={handlePr} className="space-y-2">
+              <input value={prTitle} onChange={(event) => setPrTitle(event.target.value)} placeholder="Review bracket clearance" className="field" />
+              <select value={prSource} onChange={(event) => setPrSource(event.target.value)} className="field">
+                {repo.branches.map((branch) => <option key={branch.name}>{branch.name}</option>)}
+              </select>
+              <select value={prTarget} onChange={(event) => setPrTarget(event.target.value)} className="field">
+                {repo.branches.map((branch) => <option key={branch.name}>{branch.name}</option>)}
+              </select>
+              {!sourceReady || !targetReady ? <p className="text-[11px] text-[#d9a441]">CAD review requires mechanical revisions on both selected branches.</p> : null}
+              <button disabled={previewMode || !prTitle.trim() || prSource === prTarget || !sourceReady || !targetReady} className="primary-action">Open MPR</button>
+            </form>
+          </Panel>
 
-        {status ? <p className="rounded-md border border-[#2a313c] bg-[#0d1117] p-3 text-sm text-[#7ee787]">{status}</p> : null}
-        <Panel title="At a glance">
-          <div className="grid grid-cols-3 gap-2 text-center text-sm">
-            <Stat label="branches" value={repo.branches.length} />
-            <Stat label="commits" value={repo.commits.length} />
-            <Stat label="open MPRs" value={openPullRequests.length} />
-          </div>
-        </Panel>
-      </aside>
+          {status ? <p className="syncad-card p-3 text-[12px] text-[#6bdf91]">{status}</p> : null}
+          <Panel title="At a glance">
+            <div className="grid grid-cols-3 gap-1.5 text-center">
+              <Stat label="branches" value={repo.branches.length} />
+              <Stat label="commits" value={repo.commits.length} />
+              <Stat label="open MPRs" value={openPullRequests.length} />
+            </div>
+          </Panel>
+        </aside>
+      </div>
     </main>
   );
 }
 
 function Panel({ title, children, id, icon }: { title: string; children: React.ReactNode; id?: string; icon?: React.ReactNode }) {
   return (
-    <section id={id} className="rounded-md border border-[#2a313c] bg-[#101620]">
-      <header className="flex items-center gap-2 border-b border-[#242932] px-4 py-3 text-sm font-semibold text-[#f0f6fc]">
+    <section id={id} className="syncad-card overflow-hidden">
+      <header className="syncad-card-header flex items-center gap-2">
         {icon}
         {title}
       </header>
-      <div className="p-4">{children}</div>
+      <div className="p-3">{children}</div>
     </section>
   );
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded border border-[#242932] bg-[#0d1117] p-2">
-      <p className="text-lg font-semibold text-[#f0f6fc]">{value}</p>
-      <p className="text-xs text-[#8b949e]">{label}</p>
+    <div className="rounded border border-[#202a36] bg-[#0f151d] p-2">
+      <p className="text-[17px] font-semibold text-white">{value}</p>
+      <p className="text-[10px] text-[#87919d]">{label}</p>
     </div>
   );
 }

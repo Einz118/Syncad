@@ -244,14 +244,15 @@ def ensure_favicon() -> None:
 
 
 def seed_demo_revisions() -> None:
-    if load_revisions():
-        return
-
     try:
+        existing = load_revisions()
+        existing_by_id = {revision.get("id"): revision for revision in existing}
         meshes = create_demo_meshes()
-        revisions: list[dict[str, Any]] = []
+        revisions: list[dict[str, Any]] = list(existing)
         for metadata, mesh in zip(DEMO_REVISIONS, meshes):
             revision_id = metadata["id"]
+            if revision_id in existing_by_id:
+                continue
             source_path = UPLOAD_DIR / metadata["filename"]
             stl_path = REVISION_DIR / f"{revision_id}.stl"
             thumb_path = THUMB_DIR / f"{revision_id}.png"
@@ -276,7 +277,8 @@ def seed_demo_revisions() -> None:
             )
         save_revisions(revisions)
     except Exception:
-        save_revisions([])
+        if not load_revisions():
+            save_revisions([])
 
 
 def seed_demo_workspace() -> None:
@@ -479,6 +481,10 @@ def compute_diff(id1: str, id2: str) -> dict[str, Any]:
         "confidence": result["confidence"],
         "warning": result["warning"],
         "urls": urls,
+        "model_urls": {
+            "old": f"/api/revisions/{id1}/model",
+            "new": f"/api/revisions/{id2}/model",
+        },
         "metrics": result["metrics"],
     }
     diff_cache[key] = payload
@@ -600,6 +606,17 @@ def upload():
 def revisions():
     data = sorted(load_revisions(), key=lambda item: item["created_at"], reverse=True)
     return jsonify(data)
+
+
+@app.get("/api/revisions/<revision_id>/model")
+def revision_model(revision_id: str):
+    revision = get_revision(revision_id)
+    if not revision:
+        return json_error("Revision not found.", 404, "revision_not_found")
+    candidate = (BASE_DIR / revision["stl_path"]).resolve()
+    if not candidate.exists() or not candidate.is_file():
+        return json_error("Revision model file was not found.", 404, "revision_model_not_found")
+    return send_file(candidate, mimetype="model/stl")
 
 
 @app.get("/api/repositories")

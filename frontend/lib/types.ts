@@ -103,6 +103,10 @@ export type DiffOverlayUrls = {
 
 export type DiffResult = {
   urls: DiffOverlayUrls;
+  model_urls?: {
+    old: string;
+    new: string;
+  };
   metrics: {
     added_volume: number;
     removed_volume: number;

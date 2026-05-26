@@ -4,6 +4,7 @@ import { Html, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useLoader } from "@react-three/fiber";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
+import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { DiffOverlayUrls } from "@/lib/types";
@@ -38,6 +39,56 @@ function DiffMesh({
         side: THREE.DoubleSide,
       }),
     [color, opacity, wireframe],
+  );
+  useEffect(() => () => material.dispose(), [material]);
+  return (
+    <mesh
+      geometry={geometry}
+      material={material}
+      onClick={(event) => {
+        event.stopPropagation();
+        onAddAnnotation?.([event.point.x, event.point.y, event.point.z]);
+      }}
+    />
+  );
+}
+
+function DemoModelMesh({
+  url,
+  color,
+  onAddAnnotation,
+}: {
+  url: string;
+  color: string;
+  onAddAnnotation?: (position: [number, number, number]) => void;
+}) {
+  const loaded = useLoader(STLLoader, url);
+  const geometry = useMemo(() => {
+    const clone = loaded.clone();
+    clone.computeBoundingBox();
+    const box = clone.boundingBox;
+    if (box) {
+      const center = new THREE.Vector3();
+      const size = new THREE.Vector3();
+      box.getCenter(center);
+      box.getSize(size);
+      const scale = 3.5 / Math.max(size.x, size.y, size.z, 0.001);
+      clone.translate(-center.x, -center.y, -center.z);
+      clone.scale(scale, scale, scale);
+      clone.rotateX(-Math.PI / 2);
+      clone.computeVertexNormals();
+    }
+    return clone;
+  }, [loaded]);
+  const material = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.58,
+        metalness: 0.18,
+        side: THREE.DoubleSide,
+      }),
+    [color],
   );
   useEffect(() => () => material.dispose(), [material]);
   return (
@@ -89,11 +140,17 @@ function CameraRig({ controlsRef }: { controlsRef: React.RefObject<OrbitControls
 
 function Scene({
   urls,
+  modelUrl,
+  modelColor,
+  compareSide,
   cameraPosition,
   interactive,
   onAddAnnotation,
 }: {
   urls: DiffOverlayUrls;
+  modelUrl?: string;
+  modelColor: string;
+  compareSide?: "old" | "new";
   cameraPosition: [number, number, number];
   interactive: boolean;
   onAddAnnotation?: (position: [number, number, number]) => void;
@@ -109,9 +166,10 @@ function Scene({
       <directionalLight position={[5, 7, 4]} intensity={1.65} />
       <gridHelper args={[10, 32, "#27272a", "#18181b"]} position={[0, -1.2, 0]} />
       <Suspense fallback={null}>
-        {showUnchanged ? <DiffMesh url={urls.unchanged} color="#3f3f46" opacity={unchangedOpacity} onAddAnnotation={onAddAnnotation} /> : null}
-        {showAdded ? <DiffMesh url={urls.added} color="#10b981" opacity={0.96} onAddAnnotation={onAddAnnotation} /> : null}
-        {showRemoved ? <DiffMesh url={urls.removed} color="#f43f5e" opacity={0.95} wireframe onAddAnnotation={onAddAnnotation} /> : null}
+        {modelUrl ? <DemoModelMesh url={modelUrl} color={modelColor} onAddAnnotation={onAddAnnotation} /> : null}
+        {!modelUrl && showUnchanged ? <DiffMesh url={urls.unchanged} color="#3f3f46" opacity={unchangedOpacity} onAddAnnotation={onAddAnnotation} /> : null}
+        {(!compareSide || compareSide === "new") && showAdded ? <DiffMesh url={urls.added} color="#10b981" opacity={0.82} onAddAnnotation={onAddAnnotation} /> : null}
+        {(!compareSide || compareSide === "old") && showRemoved ? <DiffMesh url={urls.removed} color="#f43f5e" opacity={0.82} wireframe onAddAnnotation={onAddAnnotation} /> : null}
       </Suspense>
       <AnnotationPins />
       <OrbitControls ref={controlsRef} makeDefault enableDamping enabled={interactive} />
@@ -122,11 +180,17 @@ function Scene({
 
 export function Viewer3D({
   urls,
+  modelUrl,
+  modelColor = "#8b949e",
+  compareSide,
   cameraPosition = [4, 3, 5],
   interactive = true,
   onAddAnnotation,
 }: {
   urls: DiffOverlayUrls;
+  modelUrl?: string;
+  modelColor?: string;
+  compareSide?: "old" | "new";
   cameraPosition?: [number, number, number];
   interactive?: boolean;
   onAddAnnotation?: (position: [number, number, number]) => void;
@@ -138,7 +202,15 @@ export function Viewer3D({
         fallback={<div className="grid h-full place-items-center">WebGL unavailable</div>}
       >
         <color attach="background" args={["#09090b"]} />
-        <Scene urls={urls} cameraPosition={cameraPosition} interactive={interactive} onAddAnnotation={onAddAnnotation} />
+        <Scene
+          urls={urls}
+          modelUrl={modelUrl}
+          modelColor={modelColor}
+          compareSide={compareSide}
+          cameraPosition={cameraPosition}
+          interactive={interactive}
+          onAddAnnotation={onAddAnnotation}
+        />
       </Canvas>
     </ViewerErrorBoundary>
   );

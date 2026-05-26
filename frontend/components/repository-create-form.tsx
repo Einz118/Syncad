@@ -30,29 +30,29 @@ export function RepositoryCreateForm({ previewMode }: { previewMode: boolean }) 
   }
 
   return (
-    <form onSubmit={submit} className="rounded-md border border-[#2a313c] bg-[#101620] p-5">
+    <form onSubmit={submit} className="syncad-card p-3">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-[#e6edf3]">New repository</p>
-          <p className="mt-1 text-sm text-[#8b949e]">Start a hardware review workspace.</p>
+          <p className="text-[13px] font-semibold text-[#e6edf3]">New repository</p>
+          <p className="mt-1 text-[11px] text-[#8b949e]">Start a hardware review workspace.</p>
         </div>
-        <Plus size={18} className="text-[#8b949e]" />
+        <Plus size={16} className="text-[#8b949e]" />
       </div>
-      <div className="mt-4 space-y-3">
+      <div className="mt-3 space-y-2">
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="servo-arm-v3"
-          className="w-full rounded-md border border-[#343b47] bg-[#0d1117] px-3 py-2 text-sm outline-none focus:border-[#58a6ff]"
+          className="field"
         />
         <textarea
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           placeholder="What is this hardware project for?"
-          className="min-h-20 w-full rounded-md border border-[#343b47] bg-[#0d1117] px-3 py-2 text-sm outline-none focus:border-[#58a6ff]"
+          className="field min-h-20"
         />
-        <label className="flex items-center gap-2 rounded-md border border-[#343b47] bg-[#0d1117] px-3 py-2 text-sm">
-          <Github size={16} className="text-[#8b949e]" />
+        <label className="field flex items-center gap-2">
+          <Github size={14} className="text-[#8b949e]" />
           <input
             value={githubUrl}
             onChange={(event) => setGithubUrl(event.target.value)}
@@ -61,10 +61,10 @@ export function RepositoryCreateForm({ previewMode }: { previewMode: boolean }) 
           />
         </label>
       </div>
-      {error ? <p className="mt-3 text-sm text-[#f85149]">{error}</p> : null}
+      {error ? <p className="mt-3 text-[12px] text-[#f85149]">{error}</p> : null}
       <button
         disabled={previewMode || busy || !name.trim()}
-        className="mt-4 rounded-md bg-[#238636] px-3 py-2 text-sm font-semibold text-white hover:bg-[#2ea043] disabled:opacity-50"
+        className="primary-action mt-3"
       >
         {previewMode ? "Read-only preview" : busy ? "Creating..." : "Create repository"}
       </button>

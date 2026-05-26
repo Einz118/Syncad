@@ -1,6 +1,23 @@
 "use client";
 
-import { Boxes, GitBranch, GitPullRequest, Home, Layers3, Search, Settings2 } from "lucide-react";
+import {
+  Activity,
+  Box,
+  Boxes,
+  ChevronDown,
+  CircleDot,
+  GitBranch,
+  GitCommit,
+  GitPullRequest,
+  Home,
+  Layers3,
+  Library,
+  Package,
+  Search,
+  Settings,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 
 export function AppShell({
@@ -16,109 +33,146 @@ export function AppShell({
   activeTab?: string;
   children: React.ReactNode;
 }) {
-  const tabs = [
-    { label: "Code", href: repositoryId ? `/repositories/${repositoryId}` : undefined },
-    { label: "Pull requests", href: repositoryId ? `/repositories/${repositoryId}#pull-requests` : undefined },
-    { label: "CAD diff", href: undefined },
+  const repoName = repository?.name ?? breadcrumb[breadcrumb.length - 1] ?? "servo-arm-v2";
+  const repoHref = repositoryId ? `/repositories/${repositoryId}` : "/";
+  const pullHref = repositoryId ? `${repoHref}#pull-requests` : "/";
+  const nav = [
+    { label: "Overview", href: repoHref, icon: Home },
+    { label: "Commits", href: repoHref, icon: GitCommit },
+    { label: "Branches", href: repoHref, icon: GitBranch },
+    { label: "Pull requests", href: pullHref, icon: GitPullRequest, count: 2 },
+    { label: "CAD Library", href: repoHref, icon: Library },
+    { label: "Releases", href: repoHref, icon: ShieldCheck },
+    { label: "Reviews", href: repositoryId ? `/mpr/${repositoryId}/pr-shield-upgrade` : "/", icon: CircleDot },
+    { label: "Activity", href: repoHref, icon: Activity },
+  ];
+  const projectNav = [
+    { label: "CAD Files", href: repoHref, icon: Box },
+    { label: "Assemblies", href: repoHref, icon: Boxes },
+    { label: "Drawings", href: repoHref, icon: Layers3 },
+    { label: "Materials", href: repoHref, icon: Package },
   ];
 
   return (
-    <div className="min-h-screen bg-[#07090d] text-[#e6edf3]">
-      <header className="sticky top-0 z-40 border-b border-[#242932] bg-[#05070a]/95 text-white backdrop-blur">
-        <div className="flex h-14 items-center gap-3 px-4">
-          <Link href="/" className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-[#f0f6fc] text-[#010409]">
-            <Boxes size={18} />
+    <div className="syncad-shell lg:grid lg:grid-cols-[164px_minmax(0,1fr)]">
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-[164px] border-r border-[#202a36] bg-[#080e15] lg:flex lg:flex-col">
+        <div className="flex h-[54px] items-center gap-2 px-4">
+          <span className="grid h-7 w-7 place-items-center rounded-md bg-[#6d5dfc] text-white shadow-[0_0_20px_rgba(109,93,252,.34)]">
+            <Boxes size={17} />
+          </span>
+          <span className="text-[15px] font-semibold text-white">Syncad</span>
+        </div>
+
+        <div className="px-3">
+          <Link href={repoHref} className="flex h-8 items-center justify-between rounded-md border border-[#26313d] bg-[#101821] px-3 text-[12px] text-[#d9e2ec]">
+            <span className="flex min-w-0 items-center gap-2">
+              <GitBranch size={13} className="text-[#8f9aa7]" />
+              <span className="truncate">{repoName}</span>
+            </span>
+            <ChevronDown size={13} className="text-[#8f9aa7]" />
           </Link>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold leading-tight">Syncad</p>
-            <p className="hidden text-xs text-[#8b949e] sm:block">CAD pull requests for mechatronic teams</p>
+          <div className="mt-2 flex h-8 items-center gap-2 rounded-md border border-[#202a36] bg-[#0d141d] px-3 text-[12px] text-[#7f8b98]">
+            <Search size={13} />
+            <span className="min-w-0 flex-1">Search</span>
+            <span className="text-[11px]">⌘K</span>
           </div>
-          <div className="ml-auto hidden h-9 min-w-[320px] items-center gap-2 rounded-md border border-[#2f3743] bg-[#0d1117] px-3 text-sm text-[#8b949e] md:flex">
-            <Search size={15} />
-            Search files, commits, MPRs
-            <span className="ml-auto rounded border border-[#30363d] px-1.5 py-0.5 text-[11px]">Ctrl K</span>
-          </div>
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-[#1f883d] text-xs font-bold">LT</span>
         </div>
-      </header>
 
-      <div className="grid min-h-[calc(100vh-56px)] lg:grid-cols-[72px_minmax(0,1fr)]">
-        <aside className="hidden border-r border-[#242932] bg-[#090c12] px-3 py-4 lg:block">
-          <nav className="space-y-2">
-            <RailLink href="/" icon={<Home size={18} />} active={!repositoryId} label="Home" />
-            <RailLink href={repositoryId ? `/repositories/${repositoryId}` : "/"} icon={<GitBranch size={18} />} active={activeTab === "Code"} label="Repo" />
-            <RailLink href={repositoryId ? `/repositories/${repositoryId}#pull-requests` : "/"} icon={<GitPullRequest size={18} />} active={activeTab === "Pull requests"} label="MPRs" />
-            <RailLink href="#" icon={<Layers3 size={18} />} active={activeTab === "CAD diff"} label="Diff" />
-            <RailLink href="#" icon={<Settings2 size={18} />} active={false} label="Settings" />
-          </nav>
-        </aside>
+        <nav className="syncad-scrollbar mt-3 flex-1 overflow-y-auto px-3 pb-4">
+          <NavGroup>
+            {nav.map((item) => (
+              <SidebarLink
+                key={item.label}
+                href={item.href}
+                icon={<item.icon size={14} />}
+                active={item.label === activeTab || (activeTab === "CAD diff" && item.label === "Pull requests")}
+                count={item.count}
+              >
+                {item.label}
+              </SidebarLink>
+            ))}
+          </NavGroup>
+          <NavGroup label="Project">
+            {projectNav.map((item) => (
+              <SidebarLink key={item.label} href={item.href} icon={<item.icon size={14} />}>
+                {item.label}
+              </SidebarLink>
+            ))}
+          </NavGroup>
+          <NavGroup label="Settings">
+            <SidebarLink href={repoHref} icon={<Settings size={14} />}>Integrations</SidebarLink>
+            <SidebarLink href={repoHref} icon={<Users size={14} />}>Members</SidebarLink>
+            <SidebarLink href={repoHref} icon={<Settings size={14} />}>Repository settings</SidebarLink>
+          </NavGroup>
+        </nav>
 
-        <div className="min-w-0">
-          <div className="border-b border-[#242932] bg-[#0b0f16] px-4 md:px-6">
-            {repository ? (
-              <>
-                <section className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-sm text-[#8b949e]">
-                      <GitBranch size={16} />
-                      <span>{repository.owner}</span>
-                      <span>/</span>
-                      <strong className="truncate text-xl font-semibold text-[#e6edf3]">{repository.name}</strong>
-                      {repository.visibility ? (
-                        <span className="rounded-full border border-[#343b47] px-2 py-0.5 text-xs">{repository.visibility}</span>
-                      ) : null}
-                    </div>
-                    {repository.description ? <p className="mt-1 max-w-3xl text-sm text-[#8b949e]">{repository.description}</p> : null}
-                  </div>
-                </section>
-                <nav className="flex gap-1 overflow-x-auto text-sm">
-                  {tabs.map((tab) => {
-                    const className = `whitespace-nowrap border-b-2 px-3 py-3 ${
-                      tab.label === activeTab ? "border-[#f78166] font-semibold text-[#e6edf3]" : "border-transparent text-[#8b949e] hover:text-[#e6edf3]"
-                    }`;
-                    return tab.href ? (
-                      <Link key={tab.label} href={tab.href} className={className}>
-                        {tab.label}
-                      </Link>
-                    ) : (
-                      <span key={tab.label} className={className}>
-                        {tab.label}
-                      </span>
-                    );
-                  })}
-                </nav>
-              </>
-            ) : (
-              <div className="mono py-4 text-sm text-[#8b949e]">{breadcrumb.join(" / ")}</div>
-            )}
+        <div className="border-t border-[#202a36] p-3">
+          <div className="flex items-center gap-2 rounded-md px-1 py-2">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-[#313946] text-xs font-semibold text-[#dbe5ee]">AK</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[12px] font-semibold">Alex Kim</span>
+              <span className="block truncate text-[11px] text-[#7f8b98]">Mech Lead</span>
+            </span>
+            <ChevronDown size={13} className="text-[#7f8b98]" />
           </div>
-          {children}
         </div>
+      </aside>
+
+      <div className="min-w-0 lg:col-start-2">
+        <div className="sticky top-0 z-30 border-b border-[#202a36] bg-[#080d13]/95 backdrop-blur">
+          <div className="flex h-[54px] items-center gap-3 px-4">
+            <div className="min-w-0 flex-1">
+              {repository ? (
+                <div className="flex min-w-0 items-center gap-2">
+                  <h1 className="truncate text-[15px] font-semibold text-white">{repository.name}</h1>
+                  <span className="rounded border border-[#3b4654] bg-[#111923] px-1.5 py-0.5 text-[10px] font-semibold text-[#b9c4d0]">
+                    {repository.visibility ?? "Private"}
+                  </span>
+                </div>
+              ) : (
+                <div className="mono truncate text-[12px] text-[#87919d]">{breadcrumb.join(" / ")}</div>
+              )}
+            </div>
+          </div>
+        </div>
+        {children}
       </div>
     </div>
   );
 }
 
-function RailLink({
+function NavGroup({ label, children }: { label?: string; children: React.ReactNode }) {
+  return (
+    <div className="border-b border-[#202a36] py-3 last:border-b-0">
+      {label ? <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#687382]">{label}</p> : null}
+      <div className="space-y-0.5">{children}</div>
+    </div>
+  );
+}
+
+function SidebarLink({
   href,
   icon,
-  active,
-  label,
+  active = false,
+  count,
+  children,
 }: {
   href: string;
   icon: React.ReactNode;
-  active: boolean;
-  label: string;
+  active?: boolean;
+  count?: number;
+  children: React.ReactNode;
 }) {
   return (
     <Link
       href={href}
-      title={label}
-      className={`grid h-11 w-11 place-items-center rounded-md border ${
-        active ? "border-[#3fb950]/50 bg-[#12301f] text-[#7ee787]" : "border-transparent text-[#8b949e] hover:bg-[#151b23] hover:text-[#e6edf3]"
+      className={`flex h-7 items-center gap-2 rounded-md px-2 text-[12px] ${
+        active ? "bg-[#202a36] text-white" : "text-[#a5afbb] hover:bg-[#121a23] hover:text-white"
       }`}
     >
-      {icon}
+      <span className="text-[#9ba6b3]">{icon}</span>
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {count ? <span className="rounded bg-[#374150] px-1.5 py-0.5 text-[10px] text-[#cbd5df]">{count}</span> : null}
     </Link>
   );
 }

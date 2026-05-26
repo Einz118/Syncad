@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, GitBranch, Github, GitPullRequest, RefreshCcw } from "lucide-react";
+import { ArrowRight, Boxes, GitBranch, Github, GitPullRequest, RefreshCcw } from "lucide-react";
 import { useState } from "react";
 import type { RepositorySummary } from "@/lib/types";
 import { RepositoryCreateForm } from "@/components/repository-create-form";
@@ -11,91 +11,98 @@ import { resetDemo } from "@/lib/api";
 export function RepositoryHome({ repositories, previewMode }: { repositories: RepositorySummary[]; previewMode: boolean }) {
   const featured = repositories[0];
   return (
-    <main className="mx-auto grid max-w-[1440px] gap-5 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <section className="space-y-5">
-        <div className="grid gap-4 rounded-md border border-[#2a313c] bg-[#101620] p-5 lg:grid-cols-[minmax(0,1fr)_330px]">
-          <div>
-            <p className="mono text-xs uppercase tracking-[0.16em] text-[#7d8590]">Interactive MVP demo</p>
-            <h1 className="mt-3 max-w-3xl text-3xl font-semibold leading-tight text-[#f0f6fc]">
-              Compare CAD changes, review MPRs, and keep firmware linked to hardware.
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#8b949e]">
-              Syncad turns CAD revisions into a Git-style review flow with 3D geometry diffs, branch history,
-              comments, approvals, and a GitHub connector for the programming team.
-            </p>
-            {featured ? (
-              <Link
-                href={featured.latest_pull_request ? `/mpr/${featured.id}/${featured.latest_pull_request.id}` : `/repositories/${featured.id}`}
-                className="mt-5 inline-flex items-center gap-2 rounded-md bg-[#238636] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2ea043]"
-              >
-                Open MPR
-                <ArrowRight size={16} />
-              </Link>
-            ) : null}
+    <main className="min-h-[calc(100vh-54px)] bg-[#070b10] p-1.5">
+      <div className="grid gap-1.5 xl:grid-cols-[minmax(0,1fr)_316px]">
+        <section className="space-y-1.5">
+          <div className="syncad-card p-4">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <p className="mono text-[11px] uppercase tracking-[0.08em] text-[#87919d]">Interactive MVP demo</p>
+                <h1 className="mt-2 text-[24px] font-semibold leading-tight text-white">
+                  Git-style CAD review for mechatronic teams
+                </h1>
+                <p className="mt-2 max-w-3xl text-[13px] leading-6 text-[#8f9aa7]">
+                  Compare geometry, review branch changes, keep firmware linked through GitHub, and test the full MPR workflow.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {featured ? (
+                  <Link
+                    href={featured.latest_pull_request ? `/mpr/${featured.id}/${featured.latest_pull_request.id}` : `/repositories/${featured.id}`}
+                    className="syncad-btn syncad-btn-green"
+                  >
+                    Open MPR
+                    <ArrowRight size={14} />
+                  </Link>
+                ) : null}
+                <DemoResetButton disabled={previewMode} />
+              </div>
+            </div>
           </div>
-          <div className="grid gap-3 rounded-md border border-[#2f3743] bg-[#0b1118] p-4">
+
+          <div className="grid gap-1.5 md:grid-cols-3">
             <Metric label="CAD pull requests" value={String(repositories.reduce((count, repo) => count + repo.open_pull_requests, 0))} />
             <Metric label="Linked GitHub repos" value={String(repositories.filter((repo) => repo.github_connector?.sync_status === "linked").length)} />
             <Metric label="Demo mode" value={previewMode ? "Read only" : "Interactive"} />
           </div>
-        </div>
 
-        <div>
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-[#e6edf3]">Recent hardware projects</h2>
-            <DemoResetButton disabled={previewMode} />
-          </div>
-          <div className="grid gap-4 xl:grid-cols-2">
-          {repositories.map((repo) => (
-            <Link
-              key={repo.id}
-              href={`/repositories/${repo.id}`}
-              className="group rounded-md border border-[#2a313c] bg-[#101620] p-5 transition hover:border-[#58a6ff]/60"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="mono text-sm text-[#8b949e]">{repo.owner}</span>
-                <span className="rounded-full border border-[#343b47] px-2 py-1 text-xs text-[#8b949e]">{repo.visibility}</span>
-              </div>
-              <h3 className="mt-3 text-xl font-semibold text-[#58a6ff] group-hover:text-[#79c0ff]">{repo.name}</h3>
-              <p className="mt-2 text-sm text-[#8b949e]">{repo.description}</p>
-              <div className="mt-5 grid gap-2 text-sm text-[#8b949e]">
-                <span className="flex items-center gap-2"><GitBranch size={15} /> {repo.latest_commit?.message ?? "No commits yet"}</span>
-                <span className="flex items-center gap-2"><GitPullRequest size={15} /> {repo.open_pull_requests} open MPR</span>
-                <span className="flex min-w-0 items-center gap-2"><Github size={15} /> <span className="truncate">{repo.github_connector?.github_repo_url || "No GitHub link"}</span></span>
-              </div>
-              <div className="mt-5 flex flex-wrap gap-2 text-xs">
-                {["CAD", "Firmware", "Electrical"].map((item) => (
-                  <span key={item} className="mono rounded bg-[#12263a] px-2 py-1 text-[#79c0ff]">{item}</span>
-                ))}
-              </div>
-            </Link>
-          ))}
-          </div>
-        </div>
-      </section>
-      <aside className="space-y-4">
-        <RepositoryCreateForm previewMode={previewMode} />
-        <div className="rounded-md border border-[#2a313c] bg-[#101620] p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8b949e]">Recent commits</p>
-          <div className="mt-4 space-y-4">
-            {repositories.map((repo) => (
-              <article key={repo.id} className="border-l border-[#343b47] pl-4">
-                <p className="mono text-sm text-[#e6edf3]">{repo.latest_commit?.message ?? "No commits yet"}</p>
-                <p className="mt-1 text-xs text-[#8b949e]">{repo.name}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </aside>
+          <section className="syncad-card overflow-hidden">
+            <div className="syncad-card-header flex items-center gap-2">
+              <Boxes size={14} />
+              Recent hardware projects
+            </div>
+            <div className="divide-y divide-[#202a36]">
+              {repositories.map((repo) => (
+                <Link key={repo.id} href={`/repositories/${repo.id}`} className="grid gap-3 p-4 hover:bg-[#121a23] md:grid-cols-[minmax(0,1fr)_170px_110px] md:items-center">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h2 className="truncate text-[15px] font-semibold text-[#75a2ff]">{repo.name}</h2>
+                      <span className="rounded border border-[#344151] px-1.5 py-0.5 text-[10px] text-[#b8c3ce]">{repo.visibility}</span>
+                    </div>
+                    <p className="mt-1 truncate text-[12px] text-[#8f9aa7]">{repo.description}</p>
+                    <p className="mt-2 flex min-w-0 items-center gap-2 text-[12px] text-[#8f9aa7]">
+                      <Github size={13} />
+                      <span className="truncate">{repo.github_connector?.github_repo_url || "No GitHub link"}</span>
+                    </p>
+                  </div>
+                  <span className="flex items-center gap-2 text-[12px] text-[#aeb9c5]">
+                    <GitBranch size={14} />
+                    {repo.latest_commit?.message ?? "No commits yet"}
+                  </span>
+                  <span className="flex items-center gap-2 text-[12px] text-[#aeb9c5]">
+                    <GitPullRequest size={14} />
+                    {repo.open_pull_requests} open MPR
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        </section>
+
+        <aside className="space-y-1.5">
+          <RepositoryCreateForm previewMode={previewMode} />
+          <section className="syncad-card overflow-hidden">
+            <div className="syncad-card-header">Recent commits</div>
+            <div className="space-y-3 p-3">
+              {repositories.map((repo) => (
+                <article key={repo.id} className="border-l border-[#344151] pl-3">
+                  <p className="mono text-[12px] text-[#dce6f1]">{repo.latest_commit?.message ?? "No commits yet"}</p>
+                  <p className="mt-1 text-[11px] text-[#87919d]">{repo.name}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        </aside>
+      </div>
     </main>
   );
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded border border-[#242932] bg-[#0d1117] p-3">
-      <p className="text-xs text-[#8b949e]">{label}</p>
-      <p className="mt-1 text-xl font-semibold text-[#f0f6fc]">{value}</p>
+    <div className="syncad-card p-3">
+      <p className="text-[11px] text-[#87919d]">{label}</p>
+      <p className="mt-1 text-[22px] font-semibold text-white">{value}</p>
     </div>
   );
 }
@@ -115,12 +122,8 @@ function DemoResetButton({ disabled }: { disabled: boolean }) {
   }
 
   return (
-    <button
-      onClick={reset}
-      disabled={disabled || busy}
-      className="inline-flex items-center gap-2 rounded-md border border-[#343b47] px-3 py-2 text-sm font-semibold text-[#c9d1d9] hover:bg-[#151b23] disabled:opacity-50"
-    >
-      <RefreshCcw size={15} />
+    <button onClick={reset} disabled={disabled || busy} className="syncad-btn">
+      <RefreshCcw size={14} />
       {busy ? "Resetting" : "Reset demo"}
     </button>
   );
